@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: buru-mai-0050
+    runtime: docker
+    plan: free
+    region: singapore
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "3456"
+      - key: DATA_DIR
+        value: /app/data
