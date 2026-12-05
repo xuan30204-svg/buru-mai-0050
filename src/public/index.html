@@ -1,0 +1,1202 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#060709" />
+  <title>不如買 0050？｜測測看你到底有沒有贏大盤</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Fira+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body class="scheme-tw">
+  <!-- Live Market Ticker Bar -->
+  <div class="market-ticker-bar" aria-label="即時市場行情列">
+    <div class="ticker-inner" id="marketTickerTrack">
+      <span class="ticker-brand">LIVE MARKET</span>
+      <span class="ticker-loading">載入台股大盤與核心報價中...</span>
+    </div>
+  </div>
+
+  <!-- App Shell: Left Sidebar Rail (Desktop) + Main Workspace -->
+  <div class="terminal-layout">
+    <!-- Left Navigation Sidebar -->
+    <aside class="sidebar" aria-label="主導覽側欄">
+      <div class="sidebar-brand">
+        <div class="brand-logo">
+          <i data-lucide="trending-up"></i>
+        </div>
+        <div class="brand-copy">
+          <div class="brand-title-row">
+            <h1 id="appMainTitle">不如買 0050？</h1>
+          </div>
+          <p class="brand-sub" id="appSubTitle">你真的有贏大盤嗎？</p>
+        </div>
+      </div>
+
+      <!-- Active Benchmark Live Card inside Sidebar -->
+      <button type="button" class="sidebar-bench-card" id="benchPricePill" title="自動同步最新基準 ETF 現價（點擊立即更新）">
+        <div class="bench-card-top">
+          <span class="bench-pill-label" id="benchPillLabel">0050 現價</span>
+          <i data-lucide="refresh-cw" class="icon-xs muted-icon"></i>
+        </div>
+        <strong class="bench-card-price" id="benchPriceValue">--</strong>
+      </button>
+
+      <!-- Primary Sidebar Actions -->
+      <div class="sidebar-cta-row">
+        <button type="button" class="btn btn-buy btn-block" id="btnAddBuy" title="快捷鍵 B">
+          <i data-lucide="plus" class="icon-sm"></i>記錄買入
+        </button>
+        <button type="button" class="btn btn-danger-outline btn-block" id="btnAddSell" title="快捷鍵 S">
+          <i data-lucide="minus" class="icon-sm"></i>記錄賣出
+        </button>
+      </div>
+
+      <!-- Navigation Links -->
+      <nav class="sidebar-nav" id="mainTabs" role="tablist" aria-label="主要功能分頁">
+        <div class="nav-section-label">我的投資</div>
+        <button type="button" class="tab active" data-tab="overview" role="tab" aria-selected="true">
+          <i data-lucide="layout-dashboard" class="icon-sm"></i>
+          <span>持倉總覽</span>
+        </button>
+        <button type="button" class="tab" data-tab="analytics" role="tab" aria-selected="false">
+          <i data-lucide="pie-chart" class="icon-sm"></i>
+          <span>績效分析</span>
+        </button>
+        <button type="button" class="tab" data-tab="closed" role="tab" aria-selected="false">
+          <i data-lucide="award" class="icon-sm"></i>
+          <span>已結清</span>
+          <span class="tab-count" id="closedCountBadge">0</span>
+        </button>
+        <button type="button" class="tab" data-tab="ledger" role="tab" aria-selected="false">
+          <i data-lucide="book-open" class="icon-sm"></i>
+          <span>交易紀錄</span>
+          <span class="tab-count" id="txCountBadge">0</span>
+        </button>
+
+        <div class="nav-section-label">研究工具</div>
+        <button type="button" class="tab" data-tab="etf-arena" role="tab" aria-selected="false">
+          <i data-lucide="bar-chart-3" class="icon-sm"></i>
+          <span>ETF 勝負榜</span>
+        </button>
+        <button type="button" class="tab" data-tab="backtest" role="tab" aria-selected="false">
+          <i data-lucide="flask-conical" class="icon-sm"></i>
+          <span>歷史回測</span>
+        </button>
+      </nav>
+
+      <!-- Sidebar Footer Utilities -->
+      <div class="sidebar-footer">
+        <button type="button" class="btn btn-secondary btn-sm btn-block" id="btnRefreshPrices" title="自動抓取基準 ETF 與所有持股最新收盤價並同步配息">
+          <i data-lucide="refresh-cw" class="icon-xs"></i>更新行情與配息
+        </button>
+        <div class="sidebar-util-row">
+          <button type="button" class="btn btn-icon btn-block" id="btnPrivacyToggle" aria-label="切換隱私遮罩模式" title="切換隱私模式 [快捷鍵 H]">
+            <i data-lucide="eye" id="privacyIcon"></i><span>隱私</span>
+          </button>
+          <button type="button" class="btn btn-icon btn-block" id="btnOpenWelcome" aria-label="網站介紹" title="檢視網站介紹浮窗">
+            <i data-lucide="info"></i><span>介紹</span>
+          </button>
+          <button type="button" class="btn btn-icon btn-block" id="btnSettings" aria-label="系統設定與備份" title="基準切換、手續費、CSV 匯入與備份">
+            <i data-lucide="settings"></i><span>設定</span>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="main-workspace">
+      <!-- Single-Row Minimalist Top Navbar (visible on <= 1023px) -->
+      <header class="mobile-header">
+        <div class="mobile-brand">
+          <strong class="mobile-title" id="mobileAppTitle">不如買 0050？</strong>
+          <span class="mobile-bench-inline" id="mobileBenchInline" title="目前基準 ETF 收盤價">$--</span>
+        </div>
+
+        <nav class="mobile-tab-strip" aria-label="主要功能分頁">
+          <button type="button" class="mob-tab active" data-tab="overview">持倉總覽</button>
+          <button type="button" class="mob-tab" data-tab="etf-arena">ETF 勝負榜</button>
+          <button type="button" class="mob-tab" data-tab="backtest">歷史回測</button>
+          <button type="button" class="mob-tab" data-tab="analytics">績效分析</button>
+          <button type="button" class="mob-tab" data-tab="closed">已結清</button>
+          <button type="button" class="mob-tab" data-tab="ledger">交易紀錄</button>
+        </nav>
+
+        <div class="mobile-header-actions">
+          <button type="button" class="btn btn-icon btn-ghost-icon" id="mobBtnWelcome" aria-label="網站介紹" title="網站介紹">
+            <i data-lucide="info"></i>
+          </button>
+          <button type="button" class="btn btn-icon btn-ghost-icon" id="mobBtnPrivacy" aria-label="切換隱私模式" title="隱私遮罩">
+            <i data-lucide="eye"></i>
+          </button>
+          <button type="button" class="btn btn-icon btn-ghost-icon" id="mobBtnSettings" aria-label="系統設定" title="系統設定">
+            <i data-lucide="settings"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- Demo Mode Banner -->
+      <div id="demoBanner" class="demo-banner hidden">
+        <div class="demo-banner-left">
+          <i data-lucide="sparkles" class="icon-sm"></i>
+          <span>目前包含<strong>範例投資組合資料</strong>供您體驗所有圖表與分析功能，準備好記錄真實交易時可一鍵清除。</span>
+        </div>
+        <button type="button" class="btn btn-secondary btn-xs" id="btnClearDemo">清除範例資料</button>
+      </div>
+
+      <!-- Warnings Banner -->
+      <div id="warningsBanner" class="warnings-banner hidden" role="alert" aria-live="polite"></div>
+
+      <!-- TAB 1: Overview & Open Positions -->
+      <section class="tab-panel active" id="tab-overview">
+        <!-- Hero Verdict Banner (scoped to Overview tab so other tabs use full screen) -->
+        <section class="hero-verdict" id="heroVerdict">
+          <div class="hero-left">
+            <div class="hero-meta-badges">
+              <div class="hero-badge" id="heroBadge">尚未開始對決</div>
+              <span class="auto-div-pill" id="autoDivStatus" title="系統會自動從 FinMind 與 Yahoo 偵測持有期間的個股與基準 ETF 配息，無需手動輸入">
+                <i data-lucide="check-circle" class="icon-xs"></i><span id="autoDivText">配息自動偵測已啟用</span>
+              </span>
+              <span class="auto-div-pill hidden" id="guestWorkspaceBadge" title="您正在使用獨立的專屬空間，資料與分享者完全隔離">
+                <i data-lucide="shield-check" class="icon-xs"></i><span>獨立個人空間</span>
+              </span>
+            </div>
+            <h2 class="hero-title" id="heroTitle">開始記錄您的第一筆買入，立即對決 0050</h2>
+            <p class="hero-desc" id="heroDesc">
+              輸入買入股票與金額後，系統會在同一天用完全相同的資金模擬買入基準 ETF；賣出時同步賣出對應份額，並自動計入期間配息。
+            </p>
+          </div>
+          <div class="hero-actions">
+            <button type="button" class="btn btn-secondary btn-sm" id="btnShareCard" title="一鍵生成精美的 PNG 戰績分享卡片（可隱藏金額）">
+              <i data-lucide="image" class="icon-xs"></i>分享戰績圖
+            </button>
+            <button type="button" class="btn btn-ghost btn-sm hidden" id="btnLoadDemo">
+              <i data-lucide="sparkles" class="icon-xs"></i>載入範例體驗
+            </button>
+          </div>
+        </section>
+
+        <!-- Unified Financial Metric Strip (5 KPIs in 1 cohesive institutional band) -->
+        <section class="kpi-strip" aria-label="核心績效指標">
+          <div class="kpi-cell">
+            <div class="kpi-head">
+              <span class="kpi-label" id="kpiAlphaLabel">總超額報酬 (個股 − 0050)</span>
+              <i data-lucide="trophy" class="kpi-icon"></i>
+            </div>
+            <div class="kpi-value money-sensitive" id="kpiTotalAlpha">NT$0</div>
+            <div class="kpi-sub money-sensitive" id="kpiTotalCompare">個股 NT$0 vs 0050 NT$0</div>
+          </div>
+          <div class="kpi-cell">
+            <div class="kpi-head">
+              <span class="kpi-label">年化報酬率 (XIRR)</span>
+              <i data-lucide="activity" class="kpi-icon"></i>
+            </div>
+            <div class="kpi-value" id="kpiXirr">--</div>
+            <div class="kpi-sub" id="kpiXirrSub">持有滿 7 天以上將自動計算年化</div>
+          </div>
+          <div class="kpi-cell">
+            <div class="kpi-head">
+              <span class="kpi-label">目前持倉未實現損益</span>
+              <i data-lucide="briefcase" class="kpi-icon"></i>
+            </div>
+            <div class="kpi-value money-sensitive" id="kpiUnrealizedStock">NT$0</div>
+            <div class="kpi-sub money-sensitive" id="kpiUnrealizedCompare">同期 0050：NT$0（差額 NT$0）</div>
+          </div>
+          <div class="kpi-cell">
+            <div class="kpi-head">
+              <span class="kpi-label">已結清實現損益</span>
+              <i data-lucide="check-circle-2" class="kpi-icon"></i>
+            </div>
+            <div class="kpi-value money-sensitive" id="kpiRealizedStock">NT$0</div>
+            <div class="kpi-sub money-sensitive" id="kpiRealizedCompare">同期 0050：NT$0（差額 NT$0）</div>
+          </div>
+          <div class="kpi-cell">
+            <div class="kpi-head">
+              <span class="kpi-label">已結清對決勝率</span>
+              <i data-lucide="target" class="kpi-icon"></i>
+            </div>
+            <div class="kpi-value" id="kpiWinRate">--</div>
+            <div class="kpi-sub" id="kpiWinSub">尚無已結清交易</div>
+          </div>
+        </section>
+
+        <div class="charts-grid">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <span class="section-kicker">BENCHMARK EQUITY CURVE</span>
+                <h3>每日連續績效曲線（TradingView）</h3>
+                <div class="chart-meta-row">
+                  <div class="chart-legend">
+                    <span class="legend-item"><i class="dot dot-stock"></i>我的個股</span>
+                    <span class="legend-item"><i class="dot dot-bench"></i><span id="legendBenchName">同期 0050</span></span>
+                  </div>
+                  <span class="dd-pill hidden" id="drawdownPill">最大回撤：--</span>
+                </div>
+              </div>
+              <div class="chart-controls">
+                <div class="segmented" id="curveModeToggle">
+                  <button type="button" class="seg-btn active" data-mode="profit">損益金額</button>
+                  <button type="button" class="seg-btn" data-mode="pct">報酬率 %</button>
+                </div>
+              </div>
+            </div>
+            <div class="tv-tooltip" id="equityTooltip">將滑鼠移到曲線上查看每日精確對比數值（支援滾輪縮放與拖曳）</div>
+            <div class="chart-box chart-box-lg">
+              <div id="equityChartContainer" class="tv-chart-host"></div>
+              <div class="chart-empty hidden" id="timelineEmpty">新增交易後，將自動繪製每日連續對決曲線</div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <span class="section-kicker">ALPHA ATTRIBUTION</span>
+                <h3>各股超額損益排行</h3>
+                <p class="card-desc">正數代表打敗基準 ETF，負數代表落後基準</p>
+              </div>
+            </div>
+            <div class="chart-box chart-box-lg">
+              <canvas id="alphaBarChart"></canvas>
+              <div class="chart-empty hidden" id="alphaBarEmpty">尚無個股比較資料</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Open Positions Table -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <span class="section-kicker">OPEN POSITIONS</span>
+              <h3 id="openTableTitle">目前持倉與 0050 即時比較</h3>
+              <p class="card-desc">點擊股票代號或「K線」按鈕，可開啟 TradingView 走勢圖檢視歷史買賣點</p>
+            </div>
+            <div class="muted-text money-sensitive" id="openCostSummary"></div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>股票 / 策略</th>
+                  <th class="num">持有股數</th>
+                  <th class="num">買入均價 / 現價</th>
+                  <th class="num">投入成本</th>
+                  <th class="num">我的未實現損益</th>
+                  <th class="num" id="thOpenBench">同期 0050 損益</th>
+                  <th class="num" id="thOpenAlpha">領先 / 落後 0050</th>
+                  <th class="center">操作</th>
+                </tr>
+              </thead>
+              <tbody id="openPositionsBody">
+                <tr><td colspan="8" class="empty-cell">目前沒有持有中的股票，點擊左側「記錄買入」開始追蹤！</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: Deep Analytics & Monthly Matrix -->
+      <section class="tab-panel" id="tab-analytics">
+        <div class="metrics-strip">
+          <div class="mini-stat">
+            <span class="mini-stat-label">超額盈虧比 (Profit Factor)</span>
+            <strong class="mini-stat-val" id="statProfitFactor">--</strong>
+            <span class="mini-stat-sub" id="statAvgAlphaPair">贏時平均 -- / 輸時平均 --</span>
+          </div>
+          <div class="mini-stat">
+            <span class="mini-stat-label">抱股紀律（平均持有天數）</span>
+            <strong class="mini-stat-val" id="statAvgDays">--</strong>
+            <span class="mini-stat-sub" id="statWinLoseDays">贏盤平均 -- 天 ｜ 輸盤平均 -- 天</span>
+          </div>
+          <div class="mini-stat">
+            <span class="mini-stat-label">代表作（最會贏基準的一戰）</span>
+            <strong class="mini-stat-val val-up" id="statBestTrade">--</strong>
+            <span class="mini-stat-sub money-sensitive" id="statBestTradeSub">尚無已結清交易</span>
+          </div>
+          <div class="mini-stat">
+            <span class="mini-stat-label">最大教訓（落後基準最多）</span>
+            <strong class="mini-stat-val val-down" id="statWorstTrade">--</strong>
+            <span class="mini-stat-sub money-sensitive" id="statWorstTradeSub">尚無已結清交易</span>
+          </div>
+        </div>
+
+        <div class="charts-grid">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <span class="section-kicker">ALLOCATION</span>
+                <h3>目前持倉配置與集中度</h3>
+                <p class="card-desc" id="concentrationHint">顯示各持股佔目前總市值比重</p>
+              </div>
+            </div>
+            <div class="donut-layout">
+              <div class="donut-canvas-wrap">
+                <canvas id="allocationDonut"></canvas>
+                <div class="chart-empty hidden" id="allocationEmpty">目前無持有部位</div>
+              </div>
+              <div class="donut-legend" id="allocationLegend"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <span class="section-kicker">STRATEGY TAGS</span>
+                <h3>策略標籤勝負歸因</h3>
+                <p class="card-desc">分析哪種選股策略（核心持股、波段操作、AI題材）最能打敗大盤</p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>策略標籤</th>
+                    <th class="num">已結清勝率</th>
+                    <th class="num">個股總損益</th>
+                    <th class="num">超額損益</th>
+                    <th class="center">結論</th>
+                  </tr>
+                </thead>
+                <tbody id="tagBreakdownBody">
+                  <tr><td colspan="5" class="empty-cell">尚無策略統計資料</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <span class="section-kicker">PERIODIC PERFORMANCE</span>
+              <h3>月度 / 年度已實現戰績報表</h3>
+              <p class="card-desc">長期檢視每個月與每一年的選股是否持續穩定戰勝基準 ETF</p>
+            </div>
+            <div class="segmented" id="periodModeToggle">
+              <button type="button" class="seg-btn active" data-period="monthly">按月檢視</button>
+              <button type="button" class="seg-btn" data-period="yearly">按年檢視</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>期間</th>
+                  <th class="num">結清筆數（勝場）</th>
+                  <th class="num">我的已實現損益</th>
+                  <th class="num">同期基準損益</th>
+                  <th class="num">單期超額損益</th>
+                  <th class="center">單期勝負</th>
+                </tr>
+              </thead>
+              <tbody id="periodBreakdownBody">
+                <tr><td colspan="6" class="empty-cell">賣出持股或領取配息後將自動產生月度與年度報表</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <span class="section-kicker">AUTO-DETECTED DIVIDENDS</span>
+              <h3>現金配息明細總覽（自動偵測）</h3>
+              <p class="card-desc">完整透明列出系統自動偵測到的每一筆個股與基準 ETF 現金股利</p>
+            </div>
+            <div class="muted-text money-sensitive" id="dividendTotalsSummary"></div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>除息日期</th>
+                  <th>標的</th>
+                  <th class="num">個股現金股息</th>
+                  <th class="num">同期基準股息</th>
+                  <th>來源說明</th>
+                </tr>
+              </thead>
+              <tbody id="dividendLedgerBody">
+                <tr><td colspan="5" class="empty-cell">持有期間遇到除息日時，系統會自動從 FinMind 與 Yahoo 偵測並入帳</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: Closed Trades -->
+      <section class="tab-panel" id="tab-closed">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <span class="section-kicker">REALIZED FIFO TRADES</span>
+              <h3>已結清交易戰績（先進先出 FIFO 精準比對）</h3>
+              <p class="card-desc">點擊任意一筆「明細」可展開該次賣出的 FIFO 買入批次與 0050 換算詳情</p>
+            </div>
+            <div class="filter-bar">
+              <input type="text" id="closedSearchInput" class="input-sm" placeholder="搜尋代號、名稱或標籤..." />
+              <select id="closedFilterSelect" class="input-sm">
+                <option value="all">全部結果</option>
+                <option value="win">只看贏過基準</option>
+                <option value="lose">只看落後基準</option>
+              </select>
+              <a href="/api/export/csv" class="btn btn-secondary btn-sm">
+                <i data-lucide="download" class="icon-xs"></i>匯出 CSV
+              </a>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>持有期間</th>
+                  <th>股票 / 策略</th>
+                  <th class="num">賣出股數 / 成本</th>
+                  <th class="num">買價 → 賣價</th>
+                  <th class="num">我的報酬</th>
+                  <th class="num" id="thClosedBench">同期 0050 報酬</th>
+                  <th class="num">超額報酬 (Alpha)</th>
+                  <th class="center">結果 / 明細</th>
+                </tr>
+              </thead>
+              <tbody id="closedTradesBody">
+                <tr><td colspan="8" class="empty-cell">尚無已結清的賣出紀錄</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: Popular Taiwan ETFs vs 0050 Arena -->
+      <section class="tab-panel" id="tab-etf-arena">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <span class="section-kicker">TAIWAN ETF vs 0050 ARENA</span>
+              <h3>台股熱門 ETF vs 0050 含息總報酬勝負榜</h3>
+              <p class="card-desc" id="etfArenaPeriodDesc">預設顯示本月成交量前 20 名熱門 ETF（含主動型、高股息、市值科技與美股），亦可自由勾選自訂比較清單</p>
+            </div>
+            <div class="arena-controls-col">
+              <div class="arena-controls-row">
+                <div class="segmented" id="etfArenaModeToggle">
+                  <button type="button" class="seg-btn active" data-arena-mode="top20">本月成交量前 20</button>
+                  <button type="button" class="seg-btn" data-arena-mode="custom">我的自選清單</button>
+                  <button type="button" class="seg-btn" data-arena-mode="all">全部 50 檔</button>
+                </div>
+                <button type="button" class="btn btn-secondary btn-sm" id="btnOpenEtfPicker">
+                  <i data-lucide="list-checks" class="icon-xs"></i>勾選 ETF
+                </button>
+              </div>
+              <div class="segmented" id="etfArenaRangeToggle">
+                <button type="button" class="seg-btn" data-arena-range="3m">近 3 月</button>
+                <button type="button" class="seg-btn" data-arena-range="6m">近 6 月</button>
+                <button type="button" class="seg-btn" data-arena-range="ytd">今年 YTD</button>
+                <button type="button" class="seg-btn active" data-arena-range="1y">近 1 年</button>
+                <button type="button" class="seg-btn" data-arena-range="3y">近 3 年</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="metrics-strip" style="margin-bottom: 14px;">
+            <div class="mini-stat">
+              <span class="mini-stat-label">基準 0050 元大台灣50 含息報酬</span>
+              <strong class="mini-stat-val" id="arenaBenchRet">--</strong>
+              <span class="mini-stat-sub" id="arenaBenchSub">載入中...</span>
+            </div>
+            <div class="mini-stat">
+              <span class="mini-stat-label">贏過 0050 的 ETF</span>
+              <strong class="mini-stat-val val-up" id="arenaWinCount">--</strong>
+              <span class="mini-stat-sub">含息總報酬超越 0050</span>
+            </div>
+            <div class="mini-stat">
+              <span class="mini-stat-label">輸給 0050 的 ETF</span>
+              <strong class="mini-stat-val val-down" id="arenaLoseCount">--</strong>
+              <span class="mini-stat-sub">不如直接買 0050</span>
+            </div>
+          </div>
+
+          <div class="filter-bar" style="margin-bottom: 14px; justify-content: space-between;">
+            <div class="quick-chips" id="etfArenaCatFilter">
+              <button type="button" class="chip active-chip" data-cat="all">全部分類</button>
+              <button type="button" class="chip" data-cat="主動型">主動型 ETF</button>
+              <button type="button" class="chip" data-cat="市值大盤">市值大盤</button>
+              <button type="button" class="chip" data-cat="科技半導體">科技半導體</button>
+              <button type="button" class="chip" data-cat="高股息">高股息</button>
+              <button type="button" class="chip" data-cat="美股海外">美股海外</button>
+              <button type="button" class="chip" data-cat="債券型">債券型</button>
+            </div>
+            <div class="filter-bar">
+              <input type="text" id="etfArenaSearch" class="input-sm" placeholder="搜尋代號或名稱..." />
+              <select id="etfArenaOutcomeFilter" class="input-sm">
+                <option value="all">顯示全部結果</option>
+                <option value="win">只看贏過 0050</option>
+                <option value="lose">只看輸給 0050</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>排名 / ETF</th>
+                  <th>分類</th>
+                  <th class="num">含息總報酬（價差＋配息）</th>
+                  <th class="num">與 0050 差距</th>
+                  <th style="min-width:170px;">勝負直觀條</th>
+                  <th class="center">勝負 / 操作</th>
+                </tr>
+              </thead>
+              <tbody id="etfArenaBody">
+                <tr><td colspan="6" class="empty-cell">點擊此分頁後自動抓取本月成交量前 20 名熱門 ETF 真實含息報酬...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: What-If Historical Backtester (2-Column OLED Quant Studio) -->
+      <section class="tab-panel" id="tab-backtest">
+        <div class="bt-studio">
+          <!-- Left Control Deck -->
+          <div class="card bt-controls-card">
+            <div class="bt-controls-head">
+              <span class="section-kicker">BACKTEST STUDIO</span>
+              <h3>歷史回測模擬器</h3>
+              <p class="card-desc">單筆或每月指定日定期定額，自動計入配息對決 0050</p>
+            </div>
+
+            <div class="segmented segmented-full" id="btModeToggle">
+              <button type="button" class="seg-btn active" data-bt-mode="lump">單筆投入</button>
+              <button type="button" class="seg-btn" data-bt-mode="dca">每月定期定額</button>
+            </div>
+
+            <form id="backtestForm" class="bt-stack-form">
+              <div class="form-group combobox-wrap">
+                <label for="btSymbol">模擬標的</label>
+                <div class="bt-symbol-field">
+                  <i data-lucide="search" class="icon-xs bt-search-icon"></i>
+                  <input type="text" id="btSymbol" value="2330" placeholder="輸入代號或中文名，如 2330 / 台積電" required autocomplete="off" />
+                  <span class="bt-inline-name" id="btSelectedName">台積電</span>
+                </div>
+                <div class="stock-dropdown hidden" id="btSymbolDropdown"></div>
+              </div>
+
+              <div class="form-group combobox-wrap">
+                <label for="btSymbol2">加選第 2 檔同圖 PK（選填，留白只比 0050）</label>
+                <div class="bt-symbol-field">
+                  <i data-lucide="git-compare" class="icon-xs bt-search-icon"></i>
+                  <input type="text" id="btSymbol2" value="" placeholder="例如 00878、00929、2317（可留白）" autocomplete="off" />
+                  <span class="bt-inline-name hidden" id="btSelectedName2"></span>
+                </div>
+                <div class="stock-dropdown hidden" id="btSymbol2Dropdown"></div>
+              </div>
+
+              <div class="form-group">
+                <label>快速回測區間</label>
+                <div class="bt-preset-grid" id="btRangePresets">
+                  <button type="button" class="chip" data-range="6m">近 6 個月</button>
+                  <button type="button" class="chip" data-range="1y">近 1 年</button>
+                  <button type="button" class="chip" data-range="3y">近 3 年</button>
+                  <button type="button" class="chip active-chip" data-range="5y">近 5 年</button>
+                  <button type="button" class="chip" data-range="10y">近 10 年</button>
+                  <button type="button" class="chip" data-range="ytd">今年 YTD</button>
+                </div>
+              </div>
+
+              <div class="bt-date-row">
+                <div class="form-group">
+                  <label for="btStartDate">開始日期</label>
+                  <input type="date" id="btStartDate" value="2025-01-02" required />
+                </div>
+                <div class="form-group">
+                  <label for="btEndDate">結束日期</label>
+                  <input type="date" id="btEndDate" required />
+                </div>
+              </div>
+
+              <div class="form-group hidden" id="btDcaDayGroup">
+                <label for="btDcaDay">每月扣款日（遇假日順延次營業日）</label>
+                <select id="btDcaDay">
+                  <option value="1">每月 1 日</option>
+                  <option value="2">每月 2 日</option>
+                  <option value="3">每月 3 日</option>
+                  <option value="4">每月 4 日</option>
+                  <option value="5">每月 5 日</option>
+                  <option value="6" selected>每月 6 日</option>
+                  <option value="7">每月 7 日</option>
+                  <option value="8">每月 8 日</option>
+                  <option value="9">每月 9 日</option>
+                  <option value="10">每月 10 日</option>
+                  <option value="11">每月 11 日</option>
+                  <option value="12">每月 12 日</option>
+                  <option value="13">每月 13 日</option>
+                  <option value="14">每月 14 日</option>
+                  <option value="15">每月 15 日</option>
+                  <option value="16">每月 16 日</option>
+                  <option value="17">每月 17 日</option>
+                  <option value="18">每月 18 日</option>
+                  <option value="19">每月 19 日</option>
+                  <option value="20">每月 20 日</option>
+                  <option value="21">每月 21 日</option>
+                  <option value="22">每月 22 日</option>
+                  <option value="23">每月 23 日</option>
+                  <option value="24">每月 24 日</option>
+                  <option value="25">每月 25 日</option>
+                  <option value="26">每月 26 日</option>
+                  <option value="27">每月 27 日</option>
+                  <option value="28">每月 28 日</option>
+                </select>
+                <div class="quick-chips" id="btDcaDayChips">
+                  <button type="button" class="chip" data-day="1">1日</button>
+                  <button type="button" class="chip active-chip" data-day="6">6日</button>
+                  <button type="button" class="chip" data-day="16">16日</button>
+                  <button type="button" class="chip" data-day="26">26日</button>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="btAmount" id="btAmountLabel">單筆投入金額 (NT$)</label>
+                <input type="number" id="btAmount" value="100000" min="1000" step="1000" required />
+                <div class="quick-chips" id="btAmountChips">
+                  <button type="button" class="chip" data-amt="10000">1 萬</button>
+                  <button type="button" class="chip" data-amt="30000">3 萬</button>
+                  <button type="button" class="chip" data-amt="100000">10 萬</button>
+                  <button type="button" class="chip" data-amt="300000">30 萬</button>
+                </div>
+              </div>
+
+              <div class="form-group checkbox-group" style="margin-top: 2px;">
+                <label>
+                  <input type="checkbox" id="btReinvest" />
+                  <span>股息自動再投入（DRIP 複利計算）</span>
+                </label>
+              </div>
+
+              <button type="submit" class="btn btn-primary btn-block" id="btnRunBacktest" style="margin-top:4px; padding:10px 14px;">
+                <i data-lucide="play" class="icon-sm"></i>開始執行歷史回測
+              </button>
+            </form>
+          </div>
+
+          <!-- Right Visual Stage -->
+          <div class="card bt-stage-card">
+            <div id="backtestResultBox" class="bt-stage-content">
+              <div class="bt-empty-stage">
+                <div class="bt-empty-icon"><i data-lucide="flask-conical"></i></div>
+                <h4>設定左側回測條件，立即對決 0050</h4>
+                <p>支援全市場 3,199+ 檔台股與 ETF，完整計入歷史現金股利，繪製逐日含息報酬率走勢對決圖。</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 6: Leaderboard & Full Transaction Ledger -->
+      <section class="tab-panel" id="tab-ledger">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <span class="section-kicker">SYMBOL LEADERBOARD</span>
+              <h3>各股總績效排行榜（含已實現 + 未實現 + 配息）</h3>
+              <p class="card-desc">一眼看出長期以來哪些股票是您的致勝王牌，哪些股票不如直接買大盤</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>股票</th>
+                  <th class="num">累計投入成本</th>
+                  <th class="num">目前持股</th>
+                  <th class="num">已結清勝場</th>
+                  <th class="num">個股總損益</th>
+                  <th class="num" id="thLeadBench">同期 0050 總損益</th>
+                  <th class="num">累計超額損益</th>
+                  <th class="center">操作 / 評價</th>
+                </tr>
+              </thead>
+              <tbody id="leaderboardBody">
+                <tr><td colspan="8" class="empty-cell">尚無個股統計資料</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <span class="section-kicker">TRANSACTION LEDGER</span>
+              <h3>所有交易紀錄（永久保存於本機資料庫）</h3>
+              <p class="card-desc">每次異動都會自動在 data/backups/ 保留近 14 日安全快照，可隨時編輯或刪除</p>
+            </div>
+            <div class="filter-bar">
+              <input type="text" id="ledgerSearchInput" class="input-sm" placeholder="搜尋代號、名稱、標籤或備註..." />
+              <select id="ledgerTypeFilter" class="input-sm">
+                <option value="all">全部類型</option>
+                <option value="BUY">買入</option>
+                <option value="SELL">賣出</option>
+                <option value="DIVIDEND">配息</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>日期</th>
+                  <th>類型</th>
+                  <th>股票</th>
+                  <th class="num">股數</th>
+                  <th class="num">成交價 / 配息</th>
+                  <th class="num">手續費 / 稅</th>
+                  <th class="num" id="thLedgerBench">當日基準價</th>
+                  <th>標籤 / 備註</th>
+                  <th class="center">操作</th>
+                </tr>
+              </thead>
+              <tbody id="ledgerBody">
+                <tr><td colspan="9" class="empty-cell">尚無交易紀錄</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal: Add / Edit Transaction -->
+  <div class="modal-backdrop hidden" id="txModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="txModalTitle">記錄買入交易</h3>
+        <button type="button" class="modal-close" id="txModalClose" aria-label="關閉">&times;</button>
+      </div>
+      <form id="txForm" class="modal-body">
+        <input type="hidden" id="txId" />
+        <div class="form-row">
+          <div class="form-group">
+            <label for="txType">交易類型</label>
+            <select id="txType" required>
+              <option value="BUY">買入個股（同步買入等值基準）</option>
+              <option value="SELL">賣出個股（同步賣出對應基準）</option>
+              <option value="DIVIDEND">領取現金配息</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="txDate">交易日期（預設今天，可直接輸入或選月曆）</label>
+            <div class="date-input-wrap">
+              <input type="text" id="txDate" inputmode="numeric" placeholder="YYYY-MM-DD，例 20250315" required autocomplete="off" />
+              <button type="button" class="date-picker-btn" id="btnTxDatePicker" aria-label="開啟月曆選擇日期" title="開啟月曆選擇日期">
+                <i data-lucide="calendar" class="icon-xs"></i>
+              </button>
+              <input type="date" id="txDatePicker" class="sr-date-picker" tabindex="-1" aria-hidden="true" />
+            </div>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group combobox-wrap">
+            <label for="txSymbol">股票代號或名稱搜尋（全市場 3,199+ 檔）</label>
+            <input type="text" id="txSymbol" placeholder="輸入代號或中文名，如 2330 / 台積電 / 00929" required autocomplete="off" />
+            <div class="stock-dropdown hidden" id="txSymbolDropdown"></div>
+          </div>
+          <div class="form-group">
+            <label for="txName">股票名稱（自動帶入或自訂）</label>
+            <input type="text" id="txName" placeholder="例如 台積電" />
+          </div>
+        </div>
+
+        <div class="lookup-bar" id="lookupBar">
+          <button type="button" class="btn btn-secondary btn-sm" id="btnLookupPrices">
+            <i data-lucide="search" class="icon-xs"></i>自動查詢該日個股與基準價格
+          </button>
+          <span class="lookup-status" id="lookupStatus">查詢後仍可手動修改為您的實際成交價</span>
+        </div>
+
+        <div id="tradeFieldsGroup">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="txShares">股數（1張 = 1000股）</label>
+              <input type="number" id="txShares" step="any" min="0.0001" placeholder="1000" />
+              <div class="quick-chips" id="shareQuickChips">
+                <button type="button" class="chip" data-shares="100">100股</button>
+                <button type="button" class="chip" data-shares="500">500股</button>
+                <button type="button" class="chip" data-shares="1000">1張</button>
+                <button type="button" class="chip" data-shares="2000">2張</button>
+              </div>
+              <div class="quick-chips hidden" id="sellQuickChips">
+                <button type="button" class="chip" id="chipSellHalf">賣出一半</button>
+                <button type="button" class="chip" id="chipSellAll">全部賣出</button>
+                <span class="muted-text" id="sellAvailHint"></span>
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="txPrice">個股成交單價 (NT$)</label>
+              <input type="number" id="txPrice" step="0.01" min="0.01" placeholder="例如 1050" />
+              <div class="price-guard-hint hidden" id="txPriceGuardHint"></div>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="txBenchmarkPrice" id="lblBenchPrice">當日 0050 價格 <span class="req">*</span></label>
+              <input type="number" id="txBenchmarkPrice" step="0.01" min="0.01" placeholder="例如 195.5" />
+            </div>
+            <div class="form-group form-row-mini">
+              <div>
+                <label for="txFee">手續費 (NT$)</label>
+                <input type="number" id="txFee" step="1" min="0" value="0" />
+              </div>
+              <div id="taxFieldWrap" class="hidden">
+                <label for="txTax">證交稅 (NT$)</label>
+                <input type="number" id="txTax" step="1" min="0" value="0" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="dividendFieldsGroup" class="hidden">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="txDivCash">個股現金配息總額 (NT$)</label>
+              <input type="number" id="txDivCash" step="1" min="0" placeholder="例如 3500" />
+            </div>
+            <div class="form-group">
+              <label for="txBenchDiv">同期基準 ETF 配息金額（選填）</label>
+              <input type="number" id="txBenchDiv" step="1" min="0" value="0" placeholder="0" />
+            </div>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="txTag">策略標籤（選填，用於勝負歸因分析）</label>
+            <input type="text" id="txTag" placeholder="例如：核心持股、波段操作" />
+            <div class="quick-chips" id="tagQuickChips">
+              <button type="button" class="chip" data-tag="核心持股">核心持股</button>
+              <button type="button" class="chip" data-tag="波段操作">波段操作</button>
+              <button type="button" class="chip" data-tag="AI題材">AI題材</button>
+              <button type="button" class="chip" data-tag="存股領息">存股領息</button>
+              <button type="button" class="chip" data-tag="財報行情">財報行情</button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="txNote">復盤備註（選填）</label>
+            <input type="text" id="txNote" placeholder="例如：看好 AI 營收、達到目標價停利" />
+          </div>
+        </div>
+
+        <div class="preview-box" id="txPreviewBox">
+          請填寫股數、價格與當日基準價格以預覽模擬對比
+        </div>
+
+        <div class="form-error hidden" id="txFormError" role="alert" aria-live="assertive"></div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" id="txCancelBtn">取消</button>
+          <button type="submit" class="btn btn-primary" id="txSubmitBtn">儲存交易</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Custom ETF Checklist Picker -->
+  <div class="modal-backdrop hidden" id="etfPickerModal">
+    <div class="modal modal-xl">
+      <div class="modal-header">
+        <div>
+          <h3>自選比較 ETF 勾選清單</h3>
+          <p class="card-desc">勾選您想長期與 0050 比較的 ETF（含主動型、高股息、市值科技、美股與債券），也可自行輸入任意其他代號</p>
+        </div>
+        <button type="button" class="modal-close" id="etfPickerClose" aria-label="關閉">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="filter-bar" style="margin-bottom:14px;">
+          <input type="text" id="etfCustomAddInput" class="input-sm" placeholder="手動加入任意 ETF 代號（如 00400A、00988A）" style="min-width:240px;" />
+          <button type="button" class="btn btn-secondary btn-sm" id="btnAddCustomEtfCode">＋ 加入清單</button>
+          <span class="muted-text" id="etfPickerCountText">已勾選 0 檔</span>
+        </div>
+        <div id="etfPickerGroups" class="etf-picker-groups"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" id="etfPickerClearBtn">全部取消</button>
+          <button type="button" class="btn btn-secondary" id="etfPickerCancelBtn">取消</button>
+          <button type="button" class="btn btn-primary" id="etfPickerSaveBtn">儲存並套用自選比較</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Batch CSV Import (Powered by PapaParse) -->
+  <div class="modal-backdrop hidden" id="csvModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>批次匯入 CSV 歷史交易紀錄</h3>
+        <button type="button" class="modal-close" id="csvModalClose" aria-label="關閉">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="card-desc" style="margin-bottom: 12px;">
+          支援從 Excel 另存的 CSV 檔。若未填寫 <code>benchmark_price</code>（當日 0050 價格），系統會自動上網補查該交易日收盤價！
+        </p>
+        <div class="backup-actions" style="margin-bottom: 14px;">
+          <a href="/api/import/csv-template" class="btn btn-secondary btn-sm">
+            <i data-lucide="file-spreadsheet" class="icon-xs"></i>下載標準 CSV 範本
+          </a>
+          <label class="btn btn-primary btn-sm file-btn">
+            <i data-lucide="upload" class="icon-xs"></i>選擇 CSV 檔案
+            <input type="file" id="csvFileInput" accept=".csv,text/csv" hidden />
+          </label>
+        </div>
+        <div id="csvPreviewBox" class="preview-box">尚未選擇檔案。欄位格式：date, type (BUY/SELL), symbol, name, shares, price, benchmark_price, tag, note</div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" id="csvCancelBtn">關閉</button>
+          <button type="button" class="btn btn-primary" id="csvConfirmBtn" disabled>確認批次匯入</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: FIFO Closed Trade Lot Detail -->
+  <div class="modal-backdrop hidden" id="lotDetailModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="lotDetailTitle">FIFO 結算明細</h3>
+        <button type="button" class="modal-close" id="lotDetailClose" aria-label="關閉">&times;</button>
+      </div>
+      <div class="modal-body" id="lotDetailBody"></div>
+    </div>
+  </div>
+
+  <!-- Modal: TradingView Individual Stock K-Line Chart with B/S Markers -->
+  <div class="modal-backdrop hidden" id="stockChartModal">
+    <div class="modal modal-xl">
+      <div class="modal-header">
+        <div>
+          <h3 id="stockChartTitle">個股 K 線與買賣點標記</h3>
+          <p class="card-desc">箭頭標記您的歷史買入與賣出位置，支援滑鼠滾輪縮放與拖曳</p>
+        </div>
+        <button type="button" class="modal-close" id="stockChartClose" aria-label="關閉">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="tv-tooltip" id="stockChartTooltip">載入 K 線資料中...</div>
+        <div class="chart-box chart-box-xl">
+          <div id="stockKlineHost" class="tv-chart-host"></div>
+          <div class="chart-empty hidden" id="stockKlineEmpty">無法取得此股票歷史 K 線資料</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: First-Visit Welcome Introduction Popup -->
+  <div class="modal-backdrop hidden" id="welcomeModal" role="dialog" aria-modal="true" aria-labelledby="welcomeModalTitle">
+    <div class="modal welcome-modal">
+      <div class="welcome-hero">
+        <div class="welcome-kicker">TAIWAN STOCK BENCHMARK TRACKER</div>
+        <h2 id="welcomeModalTitle">歡迎來到「不如買 0050？」</h2>
+        <p class="welcome-lead">
+          投資台股這麼久，你的選股績效真的有辦法贏過 <strong>0050</strong> 嗎？<br />
+          贏了代表你眼光獨到；如果長期跑輸大盤，那幹嘛不買 0050 就好了！
+        </p>
+      </div>
+
+      <div class="welcome-features">
+        <div class="welcome-feat-card">
+          <div class="welcome-feat-icon"><i data-lucide="scale"></i></div>
+          <div>
+            <h4>等額同日 0050 真實對決</h4>
+            <p>輸入買賣紀錄後，系統自動在同日用相同資金模擬買賣 0050，並自動偵測期間現金配息與手續費。</p>
+          </div>
+        </div>
+        <div class="welcome-feat-card">
+          <div class="welcome-feat-icon"><i data-lucide="bar-chart-3"></i></div>
+          <div>
+            <h4>ETF 勝負榜 &amp; 10 年歷史回測</h4>
+            <p>一眼看穿 50 檔熱門與主動型 ETF 誰贏 0050，支援 5～10 年單筆、每月指定日定期定額與股息複利 PK。</p>
+          </div>
+        </div>
+        <div class="welcome-feat-card">
+          <div class="welcome-feat-icon"><i data-lucide="shield-check"></i></div>
+          <div>
+            <h4>免註冊獨立空間・保護隱私</h4>
+            <p>每位訪客擁有專屬獨立工作區，完全不會看到別人的持股；支援一鍵生成隱藏金額的 PNG 戰績分享卡。</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="welcome-footer">
+        <label class="welcome-dismiss-check">
+          <input type="checkbox" id="welcomeDontShowAgain" checked />
+          <span>下次進入不再顯示</span>
+        </label>
+        <div class="welcome-actions">
+          <button type="button" class="btn btn-secondary" id="btnWelcomeExplore">先逛逛 ETF 勝負榜</button>
+          <button type="button" class="btn btn-primary" id="btnWelcomeStart">開始測試我的績效</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Shareable PNG Report Card -->
+  <div class="modal-backdrop hidden" id="shareCardModal">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3>一鍵生成「不如買 0050？」戰績分享卡</h3>
+        <button type="button" class="modal-close" id="shareCardClose" aria-label="關閉">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="share-card-toolbar">
+          <label class="share-privacy-check">
+            <input type="checkbox" id="shareHideAmounts" />
+            <span>隱藏真實金額（只顯示報酬率 %，分享到 LINE / IG 更安心）</span>
+          </label>
+        </div>
+        <div class="share-card-preview-wrap">
+          <img id="shareCardImg" alt="戰績分享卡片預覽" />
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" id="shareCardCancel">關閉</button>
+          <button type="button" class="btn btn-primary" id="btnDownloadShareCard">
+            <i data-lucide="download" class="icon-xs"></i>下載 PNG 戰績圖
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Settings & Backup -->
+  <div class="modal-backdrop hidden" id="settingsModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>系統設定、基準切換與資料備份</h3>
+        <button type="button" class="modal-close" id="settingsModalClose" aria-label="關閉">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="settingsForm">
+          <h4 class="section-subtitle">比較基準 ETF（支援切換並重抓歷史價格）</h4>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="setBenchmarkSelect">快速選擇比較基準</label>
+              <select id="setBenchmarkSelect">
+                <option value="0050">0050 元大台灣50</option>
+                <option value="006208">006208 富邦台50</option>
+                <option value="0056">0056 元大高股息</option>
+                <option value="00878">00878 國泰永續高股息</option>
+                <option value="VOO">VOO Vanguard S&P 500</option>
+                <option value="QQQ">QQQ Nasdaq 100</option>
+                <option value="CUSTOM">自訂代號...</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="setBenchmarkCustom">基準代號</label>
+              <input type="text" id="setBenchmarkCustom" placeholder="例如 0050" />
+            </div>
+          </div>
+          <div style="margin-bottom: 16px;">
+            <button type="button" class="btn btn-secondary btn-sm" id="btnRepriceBenchmark">
+              <i data-lucide="refresh-cw" class="icon-xs"></i>切換基準並自動重抓所有交易日基準價
+            </button>
+          </div>
+
+          <hr class="divider" />
+
+          <h4 class="section-subtitle">交易成本與顯示設定</h4>
+          <div class="form-row">
+            <div class="form-group checkbox-group">
+              <label>
+                <input type="checkbox" id="setIncludeFees" />
+                將手續費與證交稅納入報酬計算（雙邊皆計入）
+              </label>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="setFeeDiscount">券商手續費折數（例如 0.6 = 6折，0.28 = 28折）</label>
+              <input type="number" id="setFeeDiscount" step="0.01" min="0" max="1" />
+            </div>
+            <div class="form-group">
+              <label for="setMinFee">最低手續費 (NT$，零股可設 1)</label>
+              <input type="number" id="setMinFee" step="1" min="0" />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="setColorScheme">漲跌顏色慣例</label>
+              <select id="setColorScheme">
+                <option value="tw">台股慣例（紅漲 / 綠跌）</option>
+                <option value="us">美股慣例（綠漲 / 紅跌）</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-actions-inline">
+            <button type="submit" class="btn btn-primary">儲存設定</button>
+          </div>
+        </form>
+
+        <hr class="divider" />
+
+        <h4 class="section-subtitle">FinMind 台股全市場清單（自動補全股票名稱）</h4>
+        <p class="card-desc" id="directoryStatusText">目前內建全市場 3,199+ 檔上市櫃股票名稱。</p>
+        <div class="backup-actions">
+          <button type="button" class="btn btn-secondary btn-sm" id="btnSyncDirectory">
+            <i data-lucide="database" class="icon-xs"></i>同步 FinMind 台股完整清單
+          </button>
+        </div>
+
+        <hr class="divider" />
+
+        <h4 class="section-subtitle">長期資料備份、批次匯入與自動快照</h4>
+        <p class="card-desc" id="backupStatusText">所有資料已永久儲存在本機 SQLite 資料庫中，每次異動自動保留近 14 日備份快照。</p>
+        <div class="backup-actions">
+          <button type="button" class="btn btn-primary btn-sm" id="btnOpenCsvModal">
+            <i data-lucide="upload" class="icon-xs"></i>批次匯入 CSV
+          </button>
+          <a href="/api/export/json" class="btn btn-secondary btn-sm">
+            <i data-lucide="download" class="icon-xs"></i>下載完整 JSON 備份
+          </a>
+          <a href="/api/export/csv" class="btn btn-secondary btn-sm">
+            <i data-lucide="file-spreadsheet" class="icon-xs"></i>匯出已結清戰績 CSV
+          </a>
+          <label class="btn btn-secondary btn-sm file-btn">
+            <i data-lucide="folder-open" class="icon-xs"></i>還原 JSON 備份
+            <input type="file" id="importJsonInput" accept=".json" hidden />
+          </label>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnCopyShareLink" title="複製不含您存檔的乾淨分享網址給朋友">
+            <i data-lucide="share-2" class="icon-xs"></i>複製朋友分享連結
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sticky Mobile Bottom Action Bar (<= 1023px) -->
+  <div class="mobile-bottom-bar" aria-label="手機快捷操作列">
+    <button type="button" class="btn btn-buy" id="mobBtnBuy">
+      <i data-lucide="plus-circle" class="icon-sm"></i>買入
+    </button>
+    <button type="button" class="btn btn-danger-outline" id="mobBtnSell">
+      <i data-lucide="minus-circle" class="icon-sm"></i>賣出
+    </button>
+    <button type="button" class="btn btn-secondary" id="mobBtnRefresh">
+      <i data-lucide="refresh-cw" class="icon-sm"></i>更新行情
+    </button>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="/vendor/lucide.min.js"></script>
+  <script src="/vendor/papaparse.min.js"></script>
+  <script src="/vendor/countUp.umd.js"></script>
+  <script src="/vendor/lightweight-charts.standalone.production.js"></script>
+  <script type="module">
+    import autoAnimate from '/vendor/auto-animate.mjs';
+    window.autoAnimate = autoAnimate;
+    window.dispatchEvent(new Event('autoanimate:ready'));
+  </script>
+  <script src="/charts.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
