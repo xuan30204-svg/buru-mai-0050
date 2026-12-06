@@ -1842,10 +1842,28 @@ function bindEvents() {
       await api('/api/demo/clear', { method: 'POST' });
       showToast('已清除範例資料，現在可以開始記錄您的真實投資！');
       await loadPortfolio(true);
+      api('/api/prices/refresh', { method: 'POST' }).then(() => loadPortfolio(false)).catch(() => {});
     } catch (err) {
       showToast(`清除失敗：${err.message}`);
     }
   });
+
+  async function handleClearAllTransactions() {
+    if (!confirm('確定要一鍵清空目前空間的「所有交易紀錄」嗎？\n清空後將恢復成全新空白狀態（此動作無法復原）。')) return;
+    try {
+      const res = await api('/api/transactions/clear-all', { method: 'POST' });
+      closeAllModals();
+      showToast(`已清空全部 ${res.deleted || 0} 筆紀錄，恢復為全新空白空間！`);
+      await loadPortfolio(true);
+      api('/api/prices/refresh', { method: 'POST' }).then(() => loadPortfolio(false)).catch(() => {});
+    } catch (err) {
+      showToast(`清空失敗：${err.message}`);
+    }
+  }
+  const btnClearAllSettings = document.getElementById('btnClearAllData');
+  if (btnClearAllSettings) btnClearAllSettings.addEventListener('click', handleClearAllTransactions);
+  const btnLedgerClearAll = document.getElementById('btnLedgerClearAll');
+  if (btnLedgerClearAll) btnLedgerClearAll.addEventListener('click', handleClearAllTransactions);
 
   document.getElementById('benchPricePill').addEventListener('click', () => {
     const btn = document.getElementById('btnRefreshPrices');
