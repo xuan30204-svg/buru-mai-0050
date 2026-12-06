@@ -173,7 +173,20 @@ class PriceService {
   getFullStockDirectory() {
     const list = this.db.getStockDirectoryList();
     if (list.length > 0) return list;
-    return BUNDLED_TW_STOCKS;
+    if (BUNDLED_TW_STOCKS.length > 0) return BUNDLED_TW_STOCKS;
+    return Object.entries(POPULAR_TW_STOCKS).map(([symbol, name]) => ({ symbol, name, market: 'twse' }));
+  }
+
+  async ensureFullDirectoryAsync() {
+    if (this.db.getStockDirectoryCount() >= 500) return;
+    if (!this._dirSyncPromise) {
+      this._dirSyncPromise = this.syncFinMindStockDirectory()
+        .catch(() => ({ ok: false, count: 0 }))
+        .finally(() => {
+          this._dirSyncPromise = null;
+        });
+    }
+    await this._dirSyncPromise;
   }
 
   // --- FinMind: Sync Full Taiwan Stock Directory ---
