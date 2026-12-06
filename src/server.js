@@ -658,6 +658,9 @@ function createAppServer(options = {}) {
 
       // --- Full Taiwan Stock & ETF Directory (3,199+ tickers) ---
       if (pathname === '/api/stocks/directory' && method === 'GET') {
+        if (options.dbPath !== ':memory:' && priceService.getFullStockDirectory().length < 500) {
+          await priceService.ensureFullDirectoryAsync();
+        }
         const list = priceService.getFullStockDirectory();
         return sendJson(res, 200, { count: list.length, stocks: list });
       }
