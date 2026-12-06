@@ -741,6 +741,9 @@
                 <option value="SELL">賣出</option>
                 <option value="DIVIDEND">配息</option>
               </select>
+              <button type="button" class="btn btn-danger-outline btn-xs" id="btnLedgerClearAll" title="清空目前空間的所有交易紀錄">
+                <i data-lucide="trash-2" class="icon-xs"></i>一鍵清空全部
+              </button>
             </div>
           </div>
           <div class="table-wrap">
@@ -1165,6 +1168,9 @@
           </label>
           <button type="button" class="btn btn-secondary btn-sm" id="btnCopyShareLink" title="複製不含您存檔的乾淨分享網址給朋友">
             <i data-lucide="share-2" class="icon-xs"></i>複製朋友分享連結
+          </button>
+          <button type="button" class="btn btn-danger-outline btn-sm" id="btnClearAllData" title="一鍵刪除目前空間的所有交易紀錄，恢復成全新空白狀態">
+            <i data-lucide="trash-2" class="icon-xs"></i>一鍵清空全部紀錄
           </button>
         </div>
       </div>
