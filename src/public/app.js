@@ -284,50 +284,109 @@ function togglePrivacyMode() {
   showToast(state.privacyMode ? '已開啟隱私模式（金額已模糊，移上滑鼠可暫看）' : '已關閉隱私模式');
 }
 
-// --- Load Full Stock Directory (3,199+ TWSE/TPEx Stocks & ETFs) ---
-async function loadStockDirectory() {
-  try {
-    const res = await api('/api/stocks/directory');
-    if (res && Array.isArray(res.stocks)) {
-      state.stockDirectory = res.stocks;
-      const map = {};
-      for (const s of res.stocks) {
-        map[s.symbol] = s.name;
+// --- Load Full Stock Directory (3,199+ TWSE/TPEx Stocks & ETFs) with Instant Built-in Fallback ---
+const BUILTIN_FALLBACK_STOCKS = [
+  { symbol: '0050', name: '元大台灣50', market: 'twse' },
+  { symbol: '006208', name: '富邦台50', market: 'twse' },
+  { symbol: '0056', name: '元大高股息', market: 'twse' },
+  { symbol: '00878', name: '國泰永續高股息', market: 'twse' },
+  { symbol: '00919', name: '群益台灣精選高息', market: 'twse' },
+  { symbol: '00929', name: '復華台灣科技優息', market: 'twse' },
+  { symbol: '00713', name: '元大台灣高息低波', market: 'twse' },
+  { symbol: '00915', name: '凱基優選高股息30', market: 'twse' },
+  { symbol: '00918', name: '大華優利高填息30', market: 'twse' },
+  { symbol: '00940', name: '元大台灣價值高息', market: 'twse' },
+  { symbol: '00922', name: '國泰台灣領袖50', market: 'twse' },
+  { symbol: '00923', name: '群益台ESG低碳50', market: 'twse' },
+  { symbol: '0052', name: '富邦科技', market: 'twse' },
+  { symbol: '00881', name: '國泰台灣5G+', market: 'twse' },
+  { symbol: '00891', name: '中信關鍵半導體', market: 'twse' },
+  { symbol: '00757', name: '統一FANG+', market: 'twse' },
+  { symbol: '00662', name: '富邦NASDAQ', market: 'twse' },
+  { symbol: '00646', name: '元大S&P500', market: 'twse' },
+  { symbol: '00980A', name: '主動野村臺灣優選', market: 'twse' },
+  { symbol: '00981A', name: '主動統一台股增長', market: 'twse' },
+  { symbol: '00982A', name: '主動群益台灣強棒', market: 'twse' },
+  { symbol: '2330', name: '台積電', market: 'twse' },
+  { symbol: '2317', name: '鴻海', market: 'twse' },
+  { symbol: '2454', name: '聯發科', market: 'twse' },
+  { symbol: '2382', name: '廣達', market: 'twse' },
+  { symbol: '2308', name: '台達電', market: 'twse' },
+  { symbol: '2303', name: '聯電', market: 'twse' },
+  { symbol: '2881', name: '富邦金', market: 'twse' },
+  { symbol: '2882', name: '國泰金', market: 'twse' },
+  { symbol: '2884', name: '玉山金', market: 'twse' },
+  { symbol: '2891', name: '中信金', market: 'twse' },
+  { symbol: '2603', name: '長榮', market: 'twse' },
+  { symbol: '3231', name: '緯創', market: 'twse' },
+  { symbol: '6669', name: '緯穎', market: 'twse' },
+  { symbol: '6770', name: '力積電', market: 'twse' }
+];
+state.stockDirectory = [...BUILTIN_FALLBACK_STOCKS];
+state.popularStocks = Object.fromEntries(BUILTIN_FALLBACK_STOCKS.map((s) => [s.symbol, s.name]));
+
+let dirLoadPromise = null;
+async function loadStockDirectory(force = false) {
+  if (!force && state.stockDirectory.length >= 500) return state.stockDirectory;
+  if (dirLoadPromise) return dirLoadPromise;
+  dirLoadPromise = (async () => {
+    try {
+      const res = await api('/api/stocks/directory');
+      if (res && Array.isArray(res.stocks) && res.stocks.length > 0) {
+        state.stockDirectory = res.stocks;
+        const map = { ...state.popularStocks };
+        for (const s of res.stocks) {
+          if (s.symbol && s.name) map[s.symbol] = s.name;
+        }
+        state.popularStocks = map;
       }
-      state.popularStocks = map;
+    } catch {
+      // keep fallback directory
+    } finally {
+      dirLoadPromise = null;
     }
-  } catch {
-    // ignore
-  }
+    return state.stockDirectory;
+  })();
+  return dirLoadPromise;
 }
 
-function searchStocks(query, limit = 15) {
-  const q = String(query || '').trim().toUpperCase();
-  const dir = state.stockDirectory || [];
+function isSubsequence(needle, haystack) {
+  let ni = 0;
+  for (let hi = 0; hi < haystack.length && ni < needle.length; hi++) {
+    if (haystack[hi] === needle[ni]) ni++;
+  }
+  return ni === needle.length;
+}
+
+function searchStocks(query, limit = 16) {
+  const q = String(query || '').trim().toUpperCase().replace(/\s+/g, '');
+  const dir = state.stockDirectory && state.stockDirectory.length > 0 ? state.stockDirectory : BUILTIN_FALLBACK_STOCKS;
   if (!q) {
-    const defaults = ['2330', '0050', '0056', '00878', '00919', '00929', '2317', '2454', '2382', '2881', '2603', '3293'];
-    return defaults
-      .map((sym) => dir.find((x) => x.symbol === sym))
-      .filter(Boolean);
+    const defaults = ['2330', '0050', '0056', '00878', '00919', '00929', '2317', '2454', '2382', '2881', '2603', '006208'];
+    const found = defaults.map((sym) => dir.find((x) => x.symbol === sym)).filter(Boolean);
+    return found.length > 0 ? found : dir.slice(0, limit);
   }
 
   const exact = [];
   const prefix = [];
   const contains = [];
+  const fuzzy = [];
   for (let i = 0; i < dir.length; i++) {
     const item = dir[i];
-    const sym = item.symbol;
-    const nameUp = item.name.toUpperCase();
+    if (!item || !item.symbol) continue;
+    const sym = String(item.symbol).toUpperCase();
+    const nameUp = String(item.name || '').toUpperCase();
     if (sym === q || nameUp === q) {
       exact.push(item);
     } else if (sym.startsWith(q) || nameUp.startsWith(q)) {
       prefix.push(item);
     } else if (sym.includes(q) || nameUp.includes(q)) {
       contains.push(item);
+    } else if (q.length >= 2 && (isSubsequence(q, nameUp) || isSubsequence(q, sym))) {
+      fuzzy.push(item);
     }
-    if (exact.length + prefix.length >= limit * 2 && contains.length >= limit) break;
   }
-  return [...exact, ...prefix, ...contains].slice(0, limit);
+  return [...exact, ...prefix, ...contains, ...fuzzy].slice(0, limit);
 }
 
 function attachStockCombobox(inputEl, dropdownEl, onSelect) {
@@ -338,6 +397,12 @@ function attachStockCombobox(inputEl, dropdownEl, onSelect) {
   const marketLabel = (m) => (m === 'twse' ? '上市' : m === 'tpex' ? '上櫃' : m === 'us' ? '美股' : m === 'emerging' ? '興櫃' : '台股');
 
   const renderDropdown = () => {
+    // Auto-retry loading full 3,199+ stock directory if still on small fallback list
+    if (state.stockDirectory.length < 500) {
+      loadStockDirectory().then(() => {
+        if (!dropdownEl.classList.contains('hidden')) renderDropdown();
+      });
+    }
     const q = inputEl.value;
     currentMatches = searchStocks(q, 16);
     activeIdx = -1;
