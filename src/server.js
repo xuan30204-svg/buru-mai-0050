@@ -1040,24 +1040,29 @@ function createAppServer(options = {}) {
       if (pathname === '/api/demo/load' && method === 'POST') {
         db.deleteBySourceKeyPrefix('DEMO:');
         const demoTxs = [
-          { type: 'BUY', date: '2025-01-06', symbol: '2330', name: '台積電', shares: 1000, price: 1095, fee: 936, tax: 0, benchmark_price: 196.5, tag: '核心持股', note: '範例：AI 晶片龍頭長抱', source_key: 'DEMO:1' },
-          { type: 'BUY', date: '2025-01-15', symbol: '2317', name: '鴻海', shares: 2000, price: 175, fee: 299, tax: 0, benchmark_price: 192.0, tag: 'AI題材', note: '範例：伺服器組裝波段', source_key: 'DEMO:2' },
-          { type: 'BUY', date: '2025-02-10', symbol: '2454', name: '聯發科', shares: 300, price: 1480, fee: 379, tax: 0, benchmark_price: 199.0, tag: '波段操作', note: '範例：旗艦晶片發表前布局', source_key: 'DEMO:3' },
-          { type: 'SELL', date: '2025-04-18', symbol: '2317', name: '鴻海', shares: 1000, price: 158, fee: 135, tax: 474, benchmark_price: 184.5, tag: 'AI題材', note: '範例：部分停損控制風險', source_key: 'DEMO:4' },
-          { type: 'SELL', date: '2025-05-22', symbol: '2454', name: '聯發科', shares: 300, price: 1620, fee: 415, tax: 1458, benchmark_price: 195.0, tag: '波段操作', note: '範例：達標停利出場', source_key: 'DEMO:5' },
-          { type: 'BUY', date: '2025-06-05', symbol: '2382', name: '廣達', shares: 1000, price: 278, fee: 237, tax: 0, benchmark_price: 198.2, tag: 'AI題材', note: '範例：AI 伺服器拉回買進', source_key: 'DEMO:6' },
+          { type: 'BUY', date: '2025-01-06', symbol: '2330', name: '台積電', shares: 1000, price: 1095, fee: 936, tax: 0, benchmark_price: 75.5, tag: '核心持股', note: '範例：AI 晶片龍頭長抱', source_key: 'DEMO:1' },
+          { type: 'BUY', date: '2025-01-15', symbol: '2317', name: '鴻海', shares: 2000, price: 175, fee: 299, tax: 0, benchmark_price: 73.8, tag: 'AI題材', note: '範例：伺服器組裝波段', source_key: 'DEMO:2' },
+          { type: 'BUY', date: '2025-02-10', symbol: '2454', name: '聯發科', shares: 300, price: 1480, fee: 379, tax: 0, benchmark_price: 76.4, tag: '波段操作', note: '範例：旗艦晶片發表前布局', source_key: 'DEMO:3' },
+          { type: 'SELL', date: '2025-04-18', symbol: '2317', name: '鴻海', shares: 1000, price: 158, fee: 135, tax: 474, benchmark_price: 71.0, tag: 'AI題材', note: '範例：部分停損控制風險', source_key: 'DEMO:4' },
+          { type: 'SELL', date: '2025-05-22', symbol: '2454', name: '聯發科', shares: 300, price: 1620, fee: 415, tax: 1458, benchmark_price: 75.0, tag: '波段操作', note: '範例：達標停利出場', source_key: 'DEMO:5' },
+          { type: 'BUY', date: '2025-06-05', symbol: '2382', name: '廣達', shares: 1000, price: 278, fee: 237, tax: 0, benchmark_price: 76.2, tag: 'AI題材', note: '範例：AI 伺服器拉回買進', source_key: 'DEMO:6' },
           { type: 'DIVIDEND', date: '2025-06-18', symbol: '2330', name: '台積電', shares: 0, price: 4500, fee: 0, tax: 0, benchmark_price: 0, benchmark_dividend: 2800, tag: '核心持股', note: '範例：除息現金股利', source_key: 'DEMO:7' },
-          { type: 'SELL', date: '2025-08-20', symbol: '2330', name: '台積電', shares: 500, price: 1210, fee: 517, tax: 1815, benchmark_price: 208.0, tag: '核心持股', note: '範例：高檔調節一半鎖住獲利', source_key: 'DEMO:8' }
+          { type: 'SELL', date: '2025-08-20', symbol: '2330', name: '台積電', shares: 500, price: 1210, fee: 517, tax: 1815, benchmark_price: 80.5, tag: '核心持股', note: '範例：高檔調節一半鎖住獲利', source_key: 'DEMO:8' }
         ];
         for (const tx of demoTxs) {
           db.addTransaction(tx, true);
         }
-        // Seed reasonable current prices so offline demo looks great immediately
+        // Only seed fallback demo stock prices when no live price exists; NEVER overwrite live 0050 price!
         const today = new Date().toISOString().slice(0, 10);
-        db.upsertLatestPrice('0050', 212.5, '元大台灣50', today, 'demo');
-        db.upsertLatestPrice('2330', 1245, '台積電', today, 'demo');
-        db.upsertLatestPrice('2317', 189, '鴻海', today, 'demo');
-        db.upsertLatestPrice('2382', 312, '廣達', today, 'demo');
+        const existingPrices = getMergedLatestPrices(db);
+        const demoFallbacks = [
+          ['2330', 1245, '台積電'],
+          ['2317', 189, '鴻海'],
+          ['2382', 312, '廣達']
+        ];
+        for (const [sym, pr, nm] of demoFallbacks) {
+          if (!existingPrices[sym]) db.upsertLatestPrice(sym, pr, nm, today, 'demo');
+        }
         return sendJson(res, 200, { ok: true, count: demoTxs.length });
       }
 
@@ -1069,13 +1074,22 @@ function createAppServer(options = {}) {
           deleted += db.deleteBySourceKeyPrefix('AUTO_DIV:');
           deleted += db.deleteBySourceKeyPrefix('AUTO_BENCH_DIV:');
         }
-        // Remove temporary demo latest_prices so live market prices (e.g. 0050) take over immediately
         try {
           db.db.prepare(`DELETE FROM latest_prices WHERE source = 'demo'`).run();
         } catch {
           // ignore
         }
         return sendJson(res, 200, { ok: true, deleted });
+      }
+
+      if (pathname === '/api/transactions/clear-all' && method === 'POST') {
+        const resDel = db.db.prepare('DELETE FROM transactions').run();
+        try {
+          db.db.prepare(`DELETE FROM latest_prices WHERE source = 'demo'`).run();
+        } catch {
+          // ignore
+        }
+        return sendJson(res, 200, { ok: true, deleted: Number(resDel.changes || 0) });
       }
 
       // --- Price Lookup & Refresh ---
