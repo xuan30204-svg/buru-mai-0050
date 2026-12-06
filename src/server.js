@@ -359,7 +359,10 @@ function createAppServer(options = {}) {
   ];
 
   async function runAutoDividendSync(targetDb) {
-    const transactions = targetDb.listTransactions();
+    // Never auto-generate real dividend ledger entries for DEMO sample trades
+    const transactions = targetDb
+      .listTransactions()
+      .filter((t) => !String(t.source_key || '').startsWith('DEMO:'));
     const settings = targetDb.getSettings();
     const benchSym = normalizeSymbol(settings.benchmark_symbol || '0050');
     if (transactions.length === 0) return { addedCount: 0, details: [] };
@@ -1059,7 +1062,19 @@ function createAppServer(options = {}) {
       }
 
       if (pathname === '/api/demo/clear' && method === 'POST') {
-        const deleted = db.deleteBySourceKeyPrefix('DEMO:');
+        let deleted = db.deleteBySourceKeyPrefix('DEMO:');
+        // Also clean up any orphaned AUTO_DIV / AUTO_BENCH_DIV rows left over from demo holdings
+        const remainingBuys = db.listTransactions().filter((t) => t.type === 'BUY');
+        if (remainingBuys.length === 0) {
+          deleted += db.deleteBySourceKeyPrefix('AUTO_DIV:');
+          deleted += db.deleteBySourceKeyPrefix('AUTO_BENCH_DIV:');
+        }
+        // Remove temporary demo latest_prices so live market prices (e.g. 0050) take over immediately
+        try {
+          db.db.prepare(`DELETE FROM latest_prices WHERE source = 'demo'`).run();
+        } catch {
+          // ignore
+        }
         return sendJson(res, 200, { ok: true, deleted });
       }
 
