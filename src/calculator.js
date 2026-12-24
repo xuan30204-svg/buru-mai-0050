@@ -736,6 +736,26 @@ function computePortfolio(transactions, latestPricesMap = {}, settings = {}) {
     });
   }
 
+  // Attach post-sell hindsight check ("賣飛 / 逃頂檢查") to each closed trade using latest market price
+  const enrichedClosedTrades = closedTrades.map((t) => {
+    const latest = latestPricesMap[t.symbol];
+    const curP = latest && Number(latest.price) > 0 ? Number(latest.price) : null;
+    let postSellChangePct = null;
+    let hindsightLabel = '';
+    if (curP != null && t.sellPrice > 0) {
+      postSellChangePct = round2(((curP - t.sellPrice) / t.sellPrice) * 100);
+      if (postSellChangePct >= 5) hindsightLabel = '賣飛了';
+      else if (postSellChangePct <= -5) hindsightLabel = '成功逃頂';
+      else hindsightLabel = '區間震盪';
+    }
+    return {
+      ...t,
+      currentPriceAfterSell: curP != null ? round2(curP) : null,
+      postSellChangePct,
+      hindsightLabel
+    };
+  });
+
   return {
     settings: cfg,
     benchmarkSymbol: benchSym,
@@ -773,7 +793,7 @@ function computePortfolio(transactions, latestPricesMap = {}, settings = {}) {
       openPositionsCount: openPositions.length
     },
     openPositions,
-    closedTrades: closedTrades.reverse(),
+    closedTrades: enrichedClosedTrades.reverse(),
     dividendRecords: dividendRecords.reverse(),
     symbolBreakdown,
     monthlyBreakdown,
@@ -978,10 +998,50 @@ function computeDailyEquityCurve(transactions, dailyPriceSeriesMap = {}, setting
     });
   }
 
+  // Compute Annualized Volatility & Sharpe Ratio (risk-free rate = 1.5% TW)
+  let stockVolatilityPct = null;
+  let benchmarkVolatilityPct = null;
+  let stockSharpe = null;
+  let benchmarkSharpe = null;
+  if (points.length >= 10) {
+    const sRets = [];
+    const bRets = [];
+    for (let i = 1; i < points.length; i++) {
+      const prevS = 100 + points[i - 1].stockReturnPct;
+      const curS = 100 + points[i].stockReturnPct;
+      const prevB = 100 + points[i - 1].benchmarkReturnPct;
+      const curB = 100 + points[i].benchmarkReturnPct;
+      if (prevS > 0 && prevB > 0) {
+        sRets.push((curS - prevS) / prevS);
+        bRets.push((curB - prevB) / prevB);
+      }
+    }
+    const calcStats = (arr) => {
+      if (arr.length < 5) return { vol: null, sharpe: null };
+      const mean = arr.reduce((a, b) => a + b, 0) / arr.length;
+      const variance = arr.reduce((a, b) => a + (b - mean) ** 2, 0) / (arr.length - 1);
+      const dailyStd = Math.sqrt(Math.max(0, variance));
+      const annVol = dailyStd * Math.sqrt(252) * 100;
+      const annRet = mean * 252 * 100;
+      const sharpe = annVol > 0.1 ? (annRet - 1.5) / annVol : null;
+      return { vol: round2(annVol), sharpe: sharpe != null ? round2(sharpe) : null };
+    };
+    const sStat = calcStats(sRets);
+    const bStat = calcStats(bRets);
+    stockVolatilityPct = sStat.vol;
+    benchmarkVolatilityPct = bStat.vol;
+    stockSharpe = sStat.sharpe;
+    benchmarkSharpe = bStat.sharpe;
+  }
+
   return {
     points,
     stockMaxDrawdownPct: round2(maxStockDD),
-    benchmarkMaxDrawdownPct: round2(maxBenchDD)
+    benchmarkMaxDrawdownPct: round2(maxBenchDD),
+    stockVolatilityPct,
+    benchmarkVolatilityPct,
+    stockSharpe,
+    benchmarkSharpe
   };
 }
 
