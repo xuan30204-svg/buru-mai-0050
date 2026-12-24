@@ -4,8 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="不如買0050" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="theme-color" content="#060709" />
+  <meta name="theme-color" content="#050609" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/icon.svg" />
   <title>不如買 0050？｜測測看你到底有沒有贏大盤</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -323,6 +328,27 @@
           </div>
         </div>
 
+        <!-- Risk-Adjusted Metrics & Humorous Portfolio Diagnosis -->
+        <div class="card diagnosis-card" id="diagnosisCard">
+          <div class="diagnosis-left">
+            <span class="section-kicker">RISK &amp; PORTFOLIO DIAGNOSIS</span>
+            <h3 id="diagHeadline">新增交易後自動產生「選股健檢評語」與風險指標</h3>
+            <p class="card-desc" id="diagBody">系統將依您的超額報酬、勝率、波動度與夏普值，客觀分析您的選股實力是否真的贏過 0050。</p>
+          </div>
+          <div class="diagnosis-metrics">
+            <div class="diag-pill">
+              <span class="diag-pill-label">年化波動度（越低越穩）</span>
+              <strong id="diagVolVal">--</strong>
+              <span class="diag-pill-sub" id="diagVolSub">同期 0050：--</span>
+            </div>
+            <div class="diag-pill">
+              <span class="diag-pill-label">夏普值 Sharpe（越高越好）</span>
+              <strong id="diagSharpeVal">--</strong>
+              <span class="diag-pill-sub" id="diagSharpeSub">同期 0050：--</span>
+            </div>
+          </div>
+        </div>
+
         <div class="charts-grid">
           <div class="card">
             <div class="card-header">
@@ -459,11 +485,12 @@
                   <th class="num">我的報酬</th>
                   <th class="num" id="thClosedBench">同期 0050 報酬</th>
                   <th class="num">超額報酬 (Alpha)</th>
+                  <th class="center">賣飛 / 逃頂檢查</th>
                   <th class="center">結果 / 明細</th>
                 </tr>
               </thead>
               <tbody id="closedTradesBody">
-                <tr><td colspan="8" class="empty-cell">尚無已結清的賣出紀錄</td></tr>
+                <tr><td colspan="9" class="empty-cell">尚無已結清的賣出紀錄</td></tr>
               </tbody>
             </table>
           </div>
