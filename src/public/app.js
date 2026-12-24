@@ -708,11 +708,67 @@ function renderEtfPickerModal() {
   document.getElementById('etfPickerCountText').textContent = `已勾選 ${state.etfPickerSelected.size} 檔`;
 }
 
+// --- Cloud Persistence Backup (Protects Render Free Tier Guest Data Across Container Restarts) ---
+const CLOUD_BACKUP_KEY = `sv50_cloud_backup_${workspaceState.wsId}`;
+let cloudRestoreAttempted = false;
+
+function saveBrowserBackupSnapshot(data) {
+  if (!data || data.workspaceMode !== 'guest' || data.hasDemoData) return;
+  try {
+    const realTxs = (data.transactions || []).filter((t) => !String(t.source_key || '').startsWith('DEMO:'));
+    if (realTxs.length > 0) {
+      localStorage.setItem(
+        CLOUD_BACKUP_KEY,
+        JSON.stringify({
+          savedAt: new Date().toISOString(),
+          settings: data.settings || {},
+          transactions: [...realTxs].reverse()
+        })
+      );
+    }
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function clearBrowserBackupSnapshot() {
+  try {
+    localStorage.removeItem(CLOUD_BACKUP_KEY);
+  } catch {
+    // ignore
+  }
+}
+
 // --- Load & Render ---
 async function loadPortfolio(alsoLoadCurve = true) {
   try {
     const data = await api('/api/portfolio');
+
+    // If Render free tier restarted and wiped ephemeral SQLite, seamlessly restore from browser localStorage
+    if (data.workspaceMode === 'guest' && (!data.transactions || data.transactions.length === 0) && !cloudRestoreAttempted) {
+      cloudRestoreAttempted = true;
+      try {
+        const raw = localStorage.getItem(CLOUD_BACKUP_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.transactions) && parsed.transactions.length > 0) {
+            await api('/api/import/json', { method: 'POST', body: JSON.stringify(parsed) });
+            const restored = await api('/api/portfolio');
+            state.data = restored;
+            applyColorScheme(restored.settings && restored.settings.color_scheme);
+            renderAll();
+            if (alsoLoadCurve) loadEquityCurve();
+            showToast(`已自動從本機瀏覽器還原您的 ${parsed.transactions.length} 筆紀錄（雲端重啟不遺失）`, 4500);
+            return;
+          }
+        }
+      } catch {
+        // ignore restore error
+      }
+    }
+
     state.data = data;
+    saveBrowserBackupSnapshot(data);
     applyColorScheme(data.settings && data.settings.color_scheme);
     renderAll();
     if (alsoLoadCurve) loadEquityCurve();
@@ -731,9 +787,11 @@ async function loadEquityCurve() {
   try {
     state.equityCurve = await api('/api/equity-curve');
     renderCharts(state.data);
+    renderDiagnosis(state.data, state.equityCurve);
   } catch {
     state.equityCurve = null;
     renderCharts(state.data);
+    renderDiagnosis(state.data, null);
   }
 }
 
@@ -958,7 +1016,94 @@ function renderOpenPositions(d, bench) {
     .join('');
 }
 
+function getHumorousDiagnosis(d, curve) {
+  const bench = (d && d.benchmarkSymbol) || '0050';
+  if (!d || !d.transactions || d.transactions.length === 0) {
+    return {
+      headline: `新增交易後自動產生「選股健檢評語」與風險指標`,
+      body: `系統將依您的超額報酬、勝率、波動度與夏普值，客觀分析您的選股實力是否真的贏過 ${bench}。`
+    };
+  }
+  const s = d.summary || {};
+  const alphaPct = Number(s.totalAlphaPct || 0);
+  const winRate = Number(s.winRatePct || 0);
+  const closed = Number(s.closedTradesCount || 0);
+  const openCnt = Number(s.openPositionsCount || 0);
+  const sSharpe = curve && curve.stockSharpe != null ? Number(curve.stockSharpe) : null;
+  const bSharpe = curve && curve.benchmarkSharpe != null ? Number(curve.benchmarkSharpe) : null;
+  const sVol = curve && curve.stockVolatilityPct != null ? Number(curve.stockVolatilityPct) : null;
+  const bVol = curve && curve.benchmarkVolatilityPct != null ? Number(curve.benchmarkVolatilityPct) : null;
+
+  if (alphaPct >= 15) {
+    return {
+      headline: `台股選股戰神：狠甩 ${bench} +${alphaPct.toFixed(1)}%，建議準備開課！`,
+      body: `不只報酬大幅領先大盤${sSharpe != null && bSharpe != null && sSharpe > bSharpe ? '，連風險調整後的夏普值也全面壓制' : ''}，您是真的不需要只買 ${bench} 的天選之人。`
+    };
+  }
+  if (alphaPct >= 3) {
+    const highVol = sVol != null && bVol != null && sVol > bVol * 1.4;
+    return {
+      headline: highVol
+        ? `高波動衝浪手：暫時贏過 ${bench} +${alphaPct.toFixed(1)}%，心臟要夠強！`
+        : `穩健贏盤派：選股紮實領先 ${bench} +${alphaPct.toFixed(1)}%`,
+      body: highVol
+        ? `目前績效領先大盤，但年化波動度（${sVol}%）明顯高於 ${bench}（${bVol}%），記得控管單一持股部位風險。`
+        : `您的選股眼光與紀律都優於大盤平均${closed > 0 ? `，已結清對決勝率 ${winRate}%` : ''}，請繼續保持！`
+    };
+  }
+  if (alphaPct >= -3) {
+    return {
+      headline: `大盤雙胞胎：跟 ${bench} 幾乎打平（差 ${fmtPct(alphaPct)}）`,
+      body: `花時間研究選股、盯盤的結果跟直接躺平買 ${bench} 差不多，建議評估把時間拿去睡覺或陪伴家人是否更划算！`
+    };
+  }
+  if (alphaPct <= -15) {
+    return {
+      headline: `誠心建議直接買 ${bench}：已落後大盤 ${fmtPct(alphaPct)}`,
+      body: `忙進忙出貢獻了不少手續費與心神，結果還是被 ${bench} 狠狠拉開差距——是時候承認「不如買 ${bench} 就好了」！`
+    };
+  }
+  return {
+    headline: `暫時落後 ${bench}（${fmtPct(alphaPct)}），再不逆轉就要加入大盤教囉`,
+    body: openCnt <= 2
+      ? `目前持股高度集中在 ${openCnt} 檔標的，單一標的表現將決定勝負；若長期無法超車，分批轉進 ${bench} 是最穩妥的選擇。`
+      : `目前整體績效小幅落後大盤，建議打開「各股排行」檢視拖累績效的標的並汰弱留強。`
+  };
+}
+
+function renderDiagnosis(d, curve) {
+  const headEl = document.getElementById('diagHeadline');
+  const bodyEl = document.getElementById('diagBody');
+  if (!headEl || !bodyEl) return;
+  const bench = (d && d.benchmarkSymbol) || '0050';
+  const diag = getHumorousDiagnosis(d, curve);
+  headEl.textContent = diag.headline;
+  bodyEl.textContent = diag.body;
+
+  const volEl = document.getElementById('diagVolVal');
+  const volSub = document.getElementById('diagVolSub');
+  const shEl = document.getElementById('diagSharpeVal');
+  const shSub = document.getElementById('diagSharpeSub');
+  if (curve && curve.stockVolatilityPct != null) {
+    volEl.textContent = `${curve.stockVolatilityPct}%`;
+    volSub.textContent = `同期 ${bench}：${curve.benchmarkVolatilityPct != null ? `${curve.benchmarkVolatilityPct}%` : '--'}`;
+  } else {
+    volEl.textContent = '--';
+    volSub.textContent = `累積滿 10 個交易日自動計算`;
+  }
+  if (curve && curve.stockSharpe != null) {
+    shEl.textContent = curve.stockSharpe.toFixed(2);
+    shEl.className = curve.stockSharpe >= (curve.benchmarkSharpe || 0) ? 'val-up' : 'val-down';
+    shSub.textContent = `同期 ${bench}：${curve.benchmarkSharpe != null ? curve.benchmarkSharpe.toFixed(2) : '--'}`;
+  } else {
+    shEl.textContent = '--';
+    shEl.className = '';
+    shSub.textContent = `同期 ${bench}：--`;
+  }
+}
+
 function renderAnalytics(d, bench) {
+  renderDiagnosis(d, state.equityCurve);
   const q = d.qualityMetrics || {};
 
   // Quality Metrics Strip
@@ -1099,7 +1244,7 @@ function renderClosedTrades(d, bench) {
   });
 
   if (list.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="8" class="empty-cell">尚無符合條件的已結清交易紀錄</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="9" class="empty-cell">尚無符合條件的已結清交易紀錄</td></tr>';
     return;
   }
 
@@ -1110,6 +1255,14 @@ function renderClosedTrades(d, bench) {
       const annStock = t.stockAnnualizedPct != null ? ` ｜ 年化 ${fmtPct(t.stockAnnualizedPct)}` : '';
       const annBench = t.benchAnnualizedPct != null ? ` ｜ 年化 ${fmtPct(t.benchAnnualizedPct)}` : '';
       const tagHtml = t.tag && t.tag !== '未分類' ? `<span class="tag-pill">${escapeHtml(t.tag)}</span>` : '';
+      let hindsightHtml = '<span class="muted-text">--</span>';
+      if (t.currentPriceAfterSell != null && t.postSellChangePct != null) {
+        const hsCls = t.postSellChangePct >= 5 ? 'badge-win' : t.postSellChangePct <= -5 ? 'badge-lose' : 'tag-pill';
+        hindsightHtml = `
+          <div><span class="badge ${hsCls}">${escapeHtml(t.hindsightLabel)} ${fmtPct(t.postSellChangePct)}</span></div>
+          <span class="sub-val">現價 $${fmtNum(t.currentPriceAfterSell)}</span>
+        `;
+      }
       return `
         <tr>
           <td>
@@ -1143,6 +1296,7 @@ function renderClosedTrades(d, bench) {
             <strong class="money-sensitive">${fmtMoney(t.alphaAmount, true)}</strong>
             <span class="sub-val ${valClass(t.alphaPct)}">${fmtPct(t.alphaPct)}</span>
           </td>
+          <td class="center">${hindsightHtml}</td>
           <td class="center">
             <div class="action-group">
               <span class="badge ${badgeCls}">${escapeHtml(badgeText)}</span>
@@ -1443,7 +1597,6 @@ function recalcFeesAndPreview(shouldAutoFee = true) {
     preview.textContent = `請填寫股數、個股成交價與當日 ${bench} 價格以預覽模擬對比`;
     return;
   }
-
   if (type === 'BUY') {
     const totalCost = shares * price + (includeFees ? fee : 0);
     const estBenchShares = totalCost / benchPrice;
@@ -1917,6 +2070,7 @@ function bindEvents() {
     if (!confirm('確定要一鍵清空目前空間的「所有交易紀錄」嗎？\n清空後將恢復成全新空白狀態（此動作無法復原）。')) return;
     try {
       const res = await api('/api/transactions/clear-all', { method: 'POST' });
+      clearBrowserBackupSnapshot();
       closeAllModals();
       showToast(`已清空全部 ${res.deleted || 0} 筆紀錄，恢復為全新空白空間！`);
       await loadPortfolio(true);
@@ -2103,7 +2257,8 @@ function bindEvents() {
   function refreshShareCardPreview() {
     if (!state.data || !window.StockCharts || !window.StockCharts.renderShareCardPng) return;
     const hideAmt = Boolean(document.getElementById('shareHideAmounts') && document.getElementById('shareHideAmounts').checked);
-    latestShareCardUrl = window.StockCharts.renderShareCardPng(state.data, hideAmt);
+    const diag = getHumorousDiagnosis(state.data, state.equityCurve);
+    latestShareCardUrl = window.StockCharts.renderShareCardPng(state.data, hideAmt, diag.headline);
     const img = document.getElementById('shareCardImg');
     if (img) img.src = latestShareCardUrl;
   }
