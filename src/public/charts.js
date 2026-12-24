@@ -616,7 +616,7 @@
     }
   }
 
-  function renderShareCardPng(d, hideAmounts = false) {
+  function renderShareCardPng(d, hideAmounts = false, diagnosisText = '') {
     const W = 1080;
     const H = 640;
     const canvas = document.createElement('canvas');
@@ -738,10 +738,15 @@
       ctx.fillText(c.sub, cx + 22, cy + 146);
     });
 
-    // Footer watermark
+    // Footer diagnosis & watermark
+    if (diagnosisText) {
+      ctx.fillStyle = '#ddd6fe';
+      ctx.font = '600 18px "Fira Sans", "Microsoft JhengHei", sans-serif';
+      ctx.fillText(`診斷評語：${String(diagnosisText).slice(0, 44)}`, 64, H - 62);
+    }
     ctx.fillStyle = '#64748b';
-    ctx.font = '500 16px "Fira Sans", "Microsoft JhengHei", sans-serif';
-    ctx.fillText('由「不如買 0050？」台股報酬參照系統自動生成（含除息配息與手續費計算）', 64, H - 46);
+    ctx.font = '500 15px "Fira Sans", "Microsoft JhengHei", sans-serif';
+    ctx.fillText('由「不如買 0050？」台股報酬參照系統自動生成（含除息配息與手續費）', 64, H - 34);
 
     return canvas.toDataURL('image/png');
   }
