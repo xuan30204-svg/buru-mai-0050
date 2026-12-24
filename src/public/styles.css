@@ -758,6 +758,33 @@ body.privacy-mode .money-sensitive:hover { filter: blur(0px); }
 }
 .share-card-preview-wrap img { display: block; width: 100%; height: auto; }
 
+/* Risk & Humorous Diagnosis Card */
+.diagnosis-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+  border-color: rgba(167, 139, 250, 0.28);
+  background: linear-gradient(135deg, rgba(124, 58, 237, 0.1) 0%, rgba(18, 21, 32, 0.96) 55%);
+}
+.diagnosis-left { flex: 1 1 320px; }
+.diagnosis-left h3 { font-size: 16px; font-weight: 800; color: #f8fafc; margin: 2px 0 4px; }
+.diagnosis-metrics { display: flex; gap: 10px; flex-wrap: wrap; }
+.diag-pill {
+  min-width: 165px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(10, 12, 18, 0.78);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.diag-pill-label { font-size: 11px; color: var(--text-muted); font-weight: 600; }
+.diag-pill strong { font-family: var(--font-mono); font-size: 18px; color: var(--text); }
+.diag-pill-sub { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); }
+
 /* Welcome Onboarding Modal */
 .welcome-modal {
   max-width: 580px;
