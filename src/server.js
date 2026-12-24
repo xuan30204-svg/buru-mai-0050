@@ -446,6 +446,12 @@ function createAppServer(options = {}) {
       const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
       const pathname = url.pathname;
       const method = req.method;
+
+      // Lightweight health check endpoint for UptimeRobot / Render keep-alive (exempt from rate limit)
+      if (pathname === '/api/health' && method === 'GET') {
+        return sendJson(res, 200, { ok: true, service: 'buru-mai-0050', ts: Date.now() });
+      }
+
       if (pathname.startsWith('/api/') && !checkRateLimit(req)) {
         return sendJson(res, 429, { error: '請求過於頻繁，請稍候再試' });
       }
@@ -1110,9 +1116,13 @@ function createAppServer(options = {}) {
         const benchSym = normalizeSymbol(settings.benchmark_symbol || '0050');
         const allowed = [benchSym, ...transactions.map((t) => t.symbol)];
         const portfolio = computePortfolio(transactions, isOwner ? getMergedLatestPrices(db) : getMergedLatestPrices(db, allowed), settings);
+        const closedSyms = [...new Set(portfolio.closedTrades.map((t) => t.symbol))].slice(0, 12);
         const symbols = [
-          benchSym,
-          ...portfolio.openPositions.map((p) => p.symbol)
+          ...new Set([
+            benchSym,
+            ...portfolio.openPositions.map((p) => p.symbol),
+            ...closedSyms
+          ])
         ];
         const results = await priceService.refreshSymbols(symbols);
         return sendJson(res, 200, { results, latestPrices: isOwner ? getMergedLatestPrices(db) : getMergedLatestPrices(db, allowed) });
