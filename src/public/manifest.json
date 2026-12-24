@@ -1,0 +1,18 @@
+{
+  "name": "不如買 0050？｜台股投資績效對決",
+  "short_name": "不如買0050",
+  "description": "實測你的台股選股績效有沒有贏過 0050，含 50 檔 ETF 勝負榜與 10 年定期定額回測",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#050609",
+  "theme_color": "#050609",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
