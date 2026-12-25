@@ -1443,6 +1443,11 @@ function renderCharts(d) {
   if (donutCanvas && donutCanvas.offsetParent !== null) {
     window.StockCharts.renderAllocationDonut(donutCanvas, donutLegend, d.allocation);
   }
+
+  const divMonthCanvas = document.getElementById('dividendMonthlyChart');
+  if (divMonthCanvas && divMonthCanvas.offsetParent !== null && window.StockCharts.renderMonthlyDividendChart) {
+    window.StockCharts.renderMonthlyDividendChart(divMonthCanvas, d.dividendRecords);
+  }
 }
 
 // --- FIFO Lot Detail Modal ---
@@ -1597,6 +1602,7 @@ function recalcFeesAndPreview(shouldAutoFee = true) {
     preview.textContent = `請填寫股數、個股成交價與當日 ${bench} 價格以預覽模擬對比`;
     return;
   }
+
   if (type === 'BUY') {
     const totalCost = shares * price + (includeFees ? fee : 0);
     const estBenchShares = totalCost / benchPrice;
@@ -1657,7 +1663,7 @@ function openTxModal(mode = 'BUY', preset = {}) {
 }
 
 function closeAllModals() {
-  ['txModal', 'etfPickerModal', 'csvModal', 'lotDetailModal', 'stockChartModal', 'shareCardModal', 'welcomeModal', 'settingsModal'].forEach((id) => {
+  ['txModal', 'etfPickerModal', 'csvModal', 'lotDetailModal', 'stockChartModal', 'shareCardModal', 'switchBenchModal', 'welcomeModal', 'settingsModal'].forEach((id) => {
     const el = document.getElementById(id);
     if (el) el.classList.add('hidden');
   });
@@ -2252,6 +2258,55 @@ function bindEvents() {
     });
   }
 
+  // Switch All Open Holdings to 0050 Calculator Modal
+  const btnSwitchBench = document.getElementById('btnSwitchBenchCalc');
+  if (btnSwitchBench) {
+    btnSwitchBench.addEventListener('click', () => {
+      const d = state.data;
+      if (!d || !d.openPositions || d.openPositions.length === 0) {
+        return showToast('目前沒有持有中的股票可試算！');
+      }
+      const bench = getBenchSym();
+      const benchPrice = Number(d.currentBenchmarkPrice || 0);
+      if (!(benchPrice > 0)) return showToast(`尚未取得 ${bench} 最新現價，請先點「更新行情」`);
+      const s = d.summary || {};
+      const cfg = d.settings || {};
+      const netLiquidation = Number(s.openStockValue || 0);
+      const effFeeRate = Number(cfg.fee_rate || 0.001425) * Number(cfg.fee_discount || 0.6);
+      const minFee = Number(cfg.min_fee || 20);
+      const buyBenchFee = cfg.include_fees !== false ? Math.floor(Math.max(minFee, netLiquidation * effFeeRate)) : 0;
+      const investableCash = Math.max(0, netLiquidation - buyBenchFee);
+      const canBuyShares = investableCash / benchPrice;
+      const wholeLots = Math.floor(canBuyShares / 1000);
+      const remShares = Math.floor(canBuyShares % 1000);
+      const origBenchShares = Number(s.openBenchmarkShares || 0);
+      const diffShares = canBuyShares - origBenchShares;
+      const diffCls = diffShares >= 0 ? 'val-up' : 'val-down';
+
+      document.getElementById('switchBenchTitle').textContent = `現在全部換成 ${bench} 試算`;
+      document.getElementById('switchBenchBody').innerHTML = `
+        <div class="preview-box" style="margin-top:0; margin-bottom:14px;">
+          若現在把帳上 <strong>${d.openPositions.length} 檔持股</strong>全數依現價賣出（已扣預估賣出手續費與證交稅）：<br/>
+          可回收淨現金 <strong class="money-sensitive">${fmtMoney(netLiquidation)}</strong> → 扣除改買 ${escapeHtml(bench)} 手續費 ${fmtMoney(buyBenchFee)} 後，實質可投入 <strong class="money-sensitive">${fmtMoney(investableCash)}</strong>。
+        </div>
+        <div class="bt-grid" style="margin-bottom:14px;">
+          <div class="bt-box">
+            <div class="kpi-label">現在改買 ${escapeHtml(bench)}（現價 $${fmtNum(benchPrice)}）</div>
+            <div class="kpi-value" style="color:#ddd6fe;">${wholeLots} 張 ${remShares} 股</div>
+            <div class="kpi-sub">合計約 ${fmtNum(canBuyShares, 2)} 股 ${escapeHtml(bench)}</div>
+          </div>
+          <div class="bt-box">
+            <div class="kpi-label">如果當初直接買 ${escapeHtml(bench)}</div>
+            <div class="kpi-value">${fmtNum(origBenchShares, 2)} 股</div>
+            <div class="kpi-sub ${diffCls}">現在換股等於 <strong>${diffShares >= 0 ? '多賺' : '少拿'} ${fmtNum(Math.abs(diffShares), 2)} 股 ${escapeHtml(bench)}</strong></div>
+          </div>
+        </div>
+        <p class="card-desc">※ 以上為即時試算，不會異動您目前的任何交易紀錄。</p>
+      `;
+      document.getElementById('switchBenchModal').classList.remove('hidden');
+    });
+  }
+
   // Shareable PNG Report Card Modal
   let latestShareCardUrl = '';
   function refreshShareCardPreview() {
@@ -2376,6 +2431,12 @@ function bindEvents() {
         ? `▲ 買 ${r.symbol} ${r.name} 贏過 ${r.benchmarkSymbol} ${fmtMoney(r.alphaAmount, true)} (${fmtPct(r.alphaPct)})`
         : `▼ 買 ${r.symbol} ${r.name} 落後 ${r.benchmarkSymbol} ${fmtMoney(r.alphaAmount, true)} (${fmtPct(r.alphaPct)})`;
 
+      const fmtRiskLine = (mdd, sharpe) => {
+        const mddTxt = mdd != null ? `最大回撤 -${Number(mdd).toFixed(1)}%` : '最大回撤 --';
+        const shTxt = sharpe != null ? `夏普值 ${Number(sharpe).toFixed(2)}` : '夏普值 --';
+        return `${mddTxt} ｜ ${shTxt}`;
+      };
+
       const stock2CardHtml = r.stock2
         ? `
           <div class="bt-box">
@@ -2383,6 +2444,7 @@ function bindEvents() {
             <div class="kpi-value ${valClass(r.stock2.profit)}">${fmtMoney(r.stock2.profit, true)}</div>
             <div class="kpi-sub">含息總報酬 <strong>${fmtPct(r.stock2.returnPct)}</strong> ｜ 期末總值 ${fmtMoney(r.stock2.endVal)}</div>
             <div class="kpi-sub">價差 $${r.stock2.startPrice} → $${r.stock2.endPrice} ｜ 期間配息 ${fmtMoney(r.stock2.divTotal)}</div>
+            <div class="kpi-sub">${fmtRiskLine(r.stock2.maxDrawdownPct, r.stock2.sharpe)}</div>
           </div>`
         : '';
 
@@ -2399,6 +2461,7 @@ function bindEvents() {
             <div class="kpi-value ${valClass(r.stockProfit)}">${fmtMoney(r.stockProfit, true)}</div>
             <div class="kpi-sub">含息總報酬 <strong>${fmtPct(r.stockReturnPct)}</strong> ｜ 期末總值 ${fmtMoney(r.stockEndVal)}</div>
             <div class="kpi-sub">價差 $${r.stockStartPrice} → $${r.stockEndPrice} ｜ 期間配息 ${fmtMoney(r.stockDivTotal)}</div>
+            <div class="kpi-sub">${fmtRiskLine(r.stockMaxDrawdownPct, r.stockSharpe)}</div>
           </div>
           ${stock2CardHtml}
           <div class="bt-box">
@@ -2406,6 +2469,7 @@ function bindEvents() {
             <div class="kpi-value ${valClass(r.benchProfit)}">${fmtMoney(r.benchProfit, true)}</div>
             <div class="kpi-sub">含息總報酬 <strong>${fmtPct(r.benchReturnPct)}</strong> ｜ 期末總值 ${fmtMoney(r.benchEndVal)}</div>
             <div class="kpi-sub">價差 $${r.benchStartPrice} → $${r.benchEndPrice} ｜ 期間配息 ${fmtMoney(r.benchDivTotal)}</div>
+            <div class="kpi-sub">${fmtRiskLine(r.benchMaxDrawdownPct, r.benchSharpe)}</div>
           </div>
         </div>
       `;
@@ -2523,7 +2587,7 @@ function bindEvents() {
   });
 
   // Modal Close buttons
-  ['txModalClose', 'txCancelBtn', 'lotDetailClose', 'stockChartClose', 'shareCardClose', 'shareCardCancel', 'settingsModalClose'].forEach((id) => {
+  ['txModalClose', 'txCancelBtn', 'lotDetailClose', 'stockChartClose', 'shareCardClose', 'shareCardCancel', 'switchBenchClose', 'settingsModalClose'].forEach((id) => {
     const el = document.getElementById(id);
     if (el) el.addEventListener('click', closeAllModals);
   });
