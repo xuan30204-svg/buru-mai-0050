@@ -279,7 +279,12 @@
               <h3 id="openTableTitle">目前持倉與 0050 即時比較</h3>
               <p class="card-desc">點擊股票代號或「K線」按鈕，可開啟 TradingView 走勢圖檢視歷史買賣點</p>
             </div>
-            <div class="muted-text money-sensitive" id="openCostSummary"></div>
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+              <div class="muted-text money-sensitive" id="openCostSummary"></div>
+              <button type="button" class="btn btn-secondary btn-xs" id="btnSwitchBenchCalc" title="試算如果現在將所有個股出清改買 0050 可買進幾張幾股">
+                <i data-lucide="arrow-left-right" class="icon-xs"></i>換成 0050 試算
+              </button>
+            </div>
           </div>
           <div class="table-wrap">
             <table class="data-table">
@@ -422,6 +427,24 @@
                 <tr><td colspan="6" class="empty-cell">賣出持股或領取配息後將自動產生月度與年度報表</td></tr>
               </tbody>
             </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <span class="section-kicker">MONTHLY DIVIDEND CASHFLOW</span>
+              <h3>每月領息現金流分布（1～12 月）</h3>
+              <p class="card-desc">一眼比較各月份領到的個股現金股息 vs 同期 0050 股息</p>
+            </div>
+            <div class="chart-legend">
+              <span class="legend-item"><i class="dot" style="background:#8b5cf6;"></i>我的個股股息</span>
+              <span class="legend-item"><i class="dot dot-bench"></i>同期基準股息</span>
+            </div>
+          </div>
+          <div class="chart-box" style="height:220px;">
+            <canvas id="dividendMonthlyChart"></canvas>
+            <div class="chart-empty hidden" id="dividendMonthlyEmpty">尚無歷史配息資料，持有遇到除息日後將自動繪製 1～12 月領息圖</div>
           </div>
         </div>
 
@@ -1066,6 +1089,17 @@
           <button type="button" class="btn btn-primary" id="btnWelcomeStart">開始測試我的績效</button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Modal: Switch All Holdings to 0050 Calculator -->
+  <div class="modal-backdrop hidden" id="switchBenchModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="switchBenchTitle">現在全部換成 0050 試算</h3>
+        <button type="button" class="modal-close" id="switchBenchClose" aria-label="關閉">&times;</button>
+      </div>
+      <div class="modal-body" id="switchBenchBody"></div>
     </div>
   </div>
 
