@@ -751,6 +751,92 @@
     return canvas.toDataURL('image/png');
   }
 
+  function renderMonthlyDividendChart(canvas, dividendRecords) {
+    const emptyEl = document.getElementById('dividendMonthlyEmpty');
+    if (!canvas) return;
+    const records = Array.isArray(dividendRecords) ? dividendRecords : [];
+    const stockByM = new Array(12).fill(0);
+    const benchByM = new Array(12).fill(0);
+    let totalAny = 0;
+    for (const d of records) {
+      const m = Number(String(d.date || '').slice(5, 7)) - 1;
+      if (m >= 0 && m < 12) {
+        const s = Number(d.stockDividend || 0);
+        const b = Number(d.benchmarkDividend || 0);
+        stockByM[m] += s;
+        benchByM[m] += b;
+        totalAny += s + b;
+      }
+    }
+
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    const width = Math.max(300, Math.floor(rect.width));
+    const height = Math.max(180, Math.floor(rect.height));
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    const ctx = canvas.getContext('2d');
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, width, height);
+
+    if (totalAny <= 0) {
+      if (emptyEl) emptyEl.classList.remove('hidden');
+      return;
+    }
+    if (emptyEl) emptyEl.classList.add('hidden');
+
+    const theme = getThemeColors();
+    const pad = { top: 24, right: 14, bottom: 28, left: 14 };
+    const plotW = width - pad.left - pad.right;
+    const plotH = height - pad.top - pad.bottom;
+    const maxVal = Math.max(1, ...stockByM, ...benchByM);
+    const groupW = plotW / 12;
+    const barW = Math.max(5, Math.min(16, groupW * 0.34));
+
+    ctx.strokeStyle = theme.grid;
+    ctx.lineWidth = 1;
+    for (let g = 0; g <= 3; g++) {
+      const y = pad.top + (plotH * g) / 3;
+      ctx.beginPath();
+      ctx.moveTo(pad.left, y);
+      ctx.lineTo(width - pad.right, y);
+      ctx.stroke();
+    }
+
+    for (let m = 0; m < 12; m++) {
+      const cx = pad.left + m * groupW + groupW / 2;
+      const sH = (stockByM[m] / maxVal) * plotH;
+      const bH = (benchByM[m] / maxVal) * plotH;
+
+      if (sH > 0) {
+        ctx.fillStyle = '#8b5cf6';
+        ctx.beginPath();
+        ctx.roundRect(cx - barW - 1.5, pad.top + plotH - sH, barW, Math.max(2, sH), [3, 3, 0, 0]);
+        ctx.fill();
+      }
+      if (bH > 0) {
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath();
+        ctx.roundRect(cx + 1.5, pad.top + plotH - bH, barW, Math.max(2, bH), [3, 3, 0, 0]);
+        ctx.fill();
+      }
+
+      const topVal = Math.max(stockByM[m], benchByM[m]);
+      if (topVal > 0) {
+        ctx.fillStyle = theme.muted;
+        ctx.font = '600 9.5px "Fira Code", monospace';
+        ctx.textAlign = 'center';
+        const lbl = topVal >= 1000 ? `${(topVal / 1000).toFixed(1)}k` : `${Math.round(topVal)}`;
+        ctx.fillText(lbl, cx, pad.top + plotH - Math.max(sH, bH) - 5);
+      }
+
+      ctx.fillStyle = theme.muted;
+      ctx.font = '500 10.5px "Fira Sans", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`${m + 1}月`, cx, height - 8);
+    }
+  }
+
   global.StockCharts = {
     renderEquityCurveChart,
     renderStockKlineChart,
@@ -758,6 +844,7 @@
     renderAllocationDonut,
     renderBacktestChart,
     renderCohortHistogram,
-    renderShareCardPng
+    renderShareCardPng,
+    renderMonthlyDividendChart
   };
 })(window);
