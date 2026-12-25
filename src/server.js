@@ -990,6 +990,38 @@ function createAppServer(options = {}) {
         const alphaAmount = stockProfit - benchProfit;
         const alphaPct = stockReturnPct - benchReturnPct;
 
+        // Compute Max Drawdown (MDD) & Annualized Sharpe Ratio from series
+        const calcRiskFromSeries = (key) => {
+          let peak = 100;
+          let maxDD = 0;
+          const rets = [];
+          let prevW = null;
+          for (const pt of series) {
+            const w = 100 + Number(pt[key] || 0);
+            if (w > peak) peak = w;
+            if (peak > 0) {
+              const dd = ((peak - w) / peak) * 100;
+              if (dd > maxDD) maxDD = dd;
+            }
+            if (prevW != null && prevW > 0 && w > 0) {
+              rets.push((w - prevW) / prevW);
+            }
+            prevW = w;
+          }
+          let sharpe = null;
+          if (rets.length >= 10) {
+            const mean = rets.reduce((a, b) => a + b, 0) / rets.length;
+            const variance = rets.reduce((a, b) => a + (b - mean) ** 2, 0) / (rets.length - 1);
+            const annVol = Math.sqrt(Math.max(0, variance)) * Math.sqrt(252) * 100;
+            const annRet = mean * 252 * 100;
+            if (annVol > 0.1) sharpe = Math.round(((annRet - 1.5) / annVol) * 100) / 100;
+          }
+          return { mdd: Math.round(maxDD * 100) / 100, sharpe };
+        };
+        const sRisk = calcRiskFromSeries('stockReturnPct');
+        const bRisk = calcRiskFromSeries('benchReturnPct');
+        const s2Risk = symbol2 ? calcRiskFromSeries('stock2ReturnPct') : null;
+
         let stock2Summary = null;
         if (symbol2 && s2Start && s2End) {
           const s2EndVal = stock2Shares * s2End.close + stock2DivCash;
@@ -1005,6 +1037,8 @@ function createAppServer(options = {}) {
             endVal: Math.round(s2EndVal),
             profit: Math.round(s2Profit),
             returnPct: Math.round(s2ReturnPct * 100) / 100,
+            maxDrawdownPct: s2Risk ? s2Risk.mdd : 0,
+            sharpe: s2Risk ? s2Risk.sharpe : null,
             alphaAmount: Math.round(s2Profit - benchProfit),
             alphaPct: Math.round((s2ReturnPct - benchReturnPct) * 100) / 100,
             beatBenchmark: s2Profit > benchProfit
@@ -1031,8 +1065,12 @@ function createAppServer(options = {}) {
           stockEndVal: Math.round(stockEndVal),
           stockProfit: Math.round(stockProfit),
           stockReturnPct: Math.round(stockReturnPct * 100) / 100,
+          stockMaxDrawdownPct: sRisk.mdd,
+          stockSharpe: sRisk.sharpe,
           benchStartPrice: bStart.close,
           benchEndPrice: bEnd.close,
+          benchMaxDrawdownPct: bRisk.mdd,
+          benchSharpe: bRisk.sharpe,
           benchShares: Math.round(benchShares * 1000) / 1000,
           benchDivTotal: Math.round(benchDivTotal),
           benchEndVal: Math.round(benchEndVal),
