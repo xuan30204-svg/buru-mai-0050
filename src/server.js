@@ -824,7 +824,7 @@ function createAppServer(options = {}) {
         }
       }
 
-      // --- What-If Historical Backtester (Lump Sum / Monthly DCA + Optional DRIP + Optional 2nd Symbol PK) ---
+      // --- What-If Historical Backtester (Lump Sum / Monthly DCA / Dip-Buying + Optional DRIP + Optional 2nd Symbol PK) ---
       if (pathname === '/api/backtest' && method === 'GET') {
         const symbol = normalizeSymbol(url.searchParams.get('symbol') || '2330');
         const symbol2Raw = normalizeSymbol(url.searchParams.get('symbol2') || '');
@@ -833,8 +833,10 @@ function createAppServer(options = {}) {
         const today = new Date().toISOString().slice(0, 10);
         const endDate = String(url.searchParams.get('endDate') || today).trim() || today;
         const amount = Math.max(1000, Number(url.searchParams.get('amount') || 100000));
-        const mode = String(url.searchParams.get('mode') || 'lump').toLowerCase() === 'dca' ? 'dca' : 'lump';
+        const modeRaw = String(url.searchParams.get('mode') || 'lump').toLowerCase();
+        const mode = modeRaw === 'dca' ? 'dca' : modeRaw === 'dip' ? 'dip' : 'lump';
         const dcaDay = Math.min(28, Math.max(1, Math.floor(Number(url.searchParams.get('dcaDay') || 6))));
+        const dipPct = Math.min(40, Math.max(3, Number(url.searchParams.get('dipPct') || 10)));
         const reinvest = url.searchParams.get('reinvest') === '1' || url.searchParams.get('reinvest') === 'true';
         const settings = db.getSettings();
         const benchSym = normalizeSymbol(settings.benchmark_symbol || '0050');
@@ -913,12 +915,24 @@ function createAppServer(options = {}) {
         let stockDivCash = 0;
         let benchDivCash = 0;
         let stock2DivCash = 0;
+        // Dip-buying strategy state (monthly reserve cash deployed when price drops >= dipPct% from running peak)
+        let stockCashPool = 0;
+        let benchCashPool = 0;
+        let stock2CashPool = 0;
+        let stockPeak = sStart.close;
+        let benchPeak = bStart.close;
+        let stock2Peak = s2Start ? s2Start.close : 0;
+        let stockDipBuys = 0;
+        let benchDipBuys = 0;
+        let stock2DipBuys = 0;
+
         let contributionCount = 0;
         let lastContribMonth = '';
         let lastS = sStart.close;
         let lastB = bStart.close;
         let lastS2 = s2Start ? s2Start.close : 0;
         const series = [];
+        const dipFactor = 1 - dipPct / 100;
 
         for (let i = 0; i < dates.length; i++) {
           const dt = dates[i];
@@ -949,40 +963,77 @@ function createAppServer(options = {}) {
           // Invest cash: Lump sum invests once on first trading day;
           // DCA invests on the first trading day of each month on or after dcaDay (1-28),
           // or falls back to the last trading day of that month if dcaDay falls on a month-end weekend/holiday.
+          // Dip mode deposits monthly cash into reserve pool and buys whenever price drops >= dipPct% from peak.
           const ym = dt.slice(0, 7);
           const dayOfMonth = Number(dt.slice(8, 10));
           const isLastTradingDayOfMonth = i === dates.length - 1 || dates[i + 1].slice(0, 7) !== ym;
-          const shouldInvest =
-            (mode === 'lump' && i === 0) ||
-            (mode === 'dca' && ym !== lastContribMonth && (dayOfMonth >= dcaDay || isLastTradingDayOfMonth));
+          const isMonthlyDepositDay = ym !== lastContribMonth && (dayOfMonth >= dcaDay || isLastTradingDayOfMonth);
 
-          if (shouldInvest) {
+          if (mode === 'lump' && i === 0) {
             lastContribMonth = ym;
             totalInvested += amount;
             stockShares += amount / lastS;
             benchShares += amount / lastB;
             if (symbol2 && lastS2 > 0) stock2Shares += amount / lastS2;
             contributionCount++;
+          } else if (mode === 'dca' && isMonthlyDepositDay) {
+            lastContribMonth = ym;
+            totalInvested += amount;
+            stockShares += amount / lastS;
+            benchShares += amount / lastB;
+            if (symbol2 && lastS2 > 0) stock2Shares += amount / lastS2;
+            contributionCount++;
+          } else if (mode === 'dip') {
+            if (isMonthlyDepositDay) {
+              lastContribMonth = ym;
+              totalInvested += amount;
+              stockCashPool += amount;
+              benchCashPool += amount;
+              if (symbol2) stock2CashPool += amount;
+              contributionCount++;
+            }
+            if (lastS > stockPeak) stockPeak = lastS;
+            if (lastB > benchPeak) benchPeak = lastB;
+            if (symbol2 && lastS2 > stock2Peak) stock2Peak = lastS2;
+
+            if (stockCashPool > 0 && lastS > 0 && lastS <= stockPeak * dipFactor) {
+              stockShares += stockCashPool / lastS;
+              stockCashPool = 0;
+              stockPeak = lastS;
+              stockDipBuys++;
+            }
+            if (benchCashPool > 0 && lastB > 0 && lastB <= benchPeak * dipFactor) {
+              benchShares += benchCashPool / lastB;
+              benchCashPool = 0;
+              benchPeak = lastB;
+              benchDipBuys++;
+            }
+            if (symbol2 && stock2CashPool > 0 && lastS2 > 0 && lastS2 <= stock2Peak * dipFactor) {
+              stock2Shares += stock2CashPool / lastS2;
+              stock2CashPool = 0;
+              stock2Peak = lastS2;
+              stock2DipBuys++;
+            }
           }
 
           if (totalInvested > 0) {
-            const sVal = stockShares * lastS + stockDivCash;
-            const bVal = benchShares * lastB + benchDivCash;
+            const sVal = stockShares * lastS + stockDivCash + stockCashPool;
+            const bVal = benchShares * lastB + benchDivCash + benchCashPool;
             const pt = {
               date: dt,
               stockReturnPct: Math.round(((sVal / totalInvested - 1) * 100) * 100) / 100,
               benchReturnPct: Math.round(((bVal / totalInvested - 1) * 100) * 100) / 100
             };
             if (symbol2) {
-              const s2Val = stock2Shares * lastS2 + stock2DivCash;
+              const s2Val = stock2Shares * lastS2 + stock2DivCash + stock2CashPool;
               pt.stock2ReturnPct = Math.round(((s2Val / totalInvested - 1) * 100) * 100) / 100;
             }
             series.push(pt);
           }
         }
 
-        const stockEndVal = stockShares * sEnd.close + stockDivCash;
-        const benchEndVal = benchShares * bEnd.close + benchDivCash;
+        const stockEndVal = stockShares * sEnd.close + stockDivCash + stockCashPool;
+        const benchEndVal = benchShares * bEnd.close + benchDivCash + benchCashPool;
         const stockProfit = stockEndVal - totalInvested;
         const benchProfit = benchEndVal - totalInvested;
         const stockReturnPct = totalInvested > 0 ? (stockProfit / totalInvested) * 100 : 0;
@@ -1024,7 +1075,7 @@ function createAppServer(options = {}) {
 
         let stock2Summary = null;
         if (symbol2 && s2Start && s2End) {
-          const s2EndVal = stock2Shares * s2End.close + stock2DivCash;
+          const s2EndVal = stock2Shares * s2End.close + stock2DivCash + stock2CashPool;
           const s2Profit = s2EndVal - totalInvested;
           const s2ReturnPct = totalInvested > 0 ? (s2Profit / totalInvested) * 100 : 0;
           stock2Summary = {
@@ -1039,6 +1090,8 @@ function createAppServer(options = {}) {
             returnPct: Math.round(s2ReturnPct * 100) / 100,
             maxDrawdownPct: s2Risk ? s2Risk.mdd : 0,
             sharpe: s2Risk ? s2Risk.sharpe : null,
+            dipBuys: stock2DipBuys,
+            idleCash: Math.round(stock2CashPool),
             alphaAmount: Math.round(s2Profit - benchProfit),
             alphaPct: Math.round((s2ReturnPct - benchReturnPct) * 100) / 100,
             beatBenchmark: s2Profit > benchProfit
@@ -1048,6 +1101,7 @@ function createAppServer(options = {}) {
         return sendJson(res, 200, {
           mode,
           dcaDay,
+          dipPct,
           reinvest,
           contributionCount,
           symbol,
@@ -1067,10 +1121,14 @@ function createAppServer(options = {}) {
           stockReturnPct: Math.round(stockReturnPct * 100) / 100,
           stockMaxDrawdownPct: sRisk.mdd,
           stockSharpe: sRisk.sharpe,
+          stockDipBuys,
+          stockIdleCash: Math.round(stockCashPool),
           benchStartPrice: bStart.close,
           benchEndPrice: bEnd.close,
           benchMaxDrawdownPct: bRisk.mdd,
           benchSharpe: bRisk.sharpe,
+          benchDipBuys,
+          benchIdleCash: Math.round(benchCashPool),
           benchShares: Math.round(benchShares * 1000) / 1000,
           benchDivTotal: Math.round(benchDivTotal),
           benchEndVal: Math.round(benchEndVal),
@@ -1240,6 +1298,100 @@ function createAppServer(options = {}) {
       if (pathname === '/api/dividends/sync' && method === 'POST') {
         const result = await runAutoDividendSync(db);
         return sendJson(res, 200, result);
+      }
+
+      // --- Upcoming Ex-Dividend & Payout Forecast for Current Holdings ---
+      if (pathname === '/api/dividends/forecast' && method === 'GET') {
+        const transactions = db.listTransactions();
+        const settings = db.getSettings();
+        const benchSym = normalizeSymbol(settings.benchmark_symbol || '0050');
+        const allowed = [benchSym, ...transactions.map((t) => t.symbol)];
+        const latestPrices = isOwner ? getMergedLatestPrices(db) : getMergedLatestPrices(db, allowed);
+        const portfolio = computePortfolio(transactions, latestPrices, settings);
+        const openPos = (portfolio.openPositions || []).slice(0, 20);
+        if (openPos.length === 0) {
+          return sendJson(res, 200, { items: [], estimatedAnnualCash: 0 });
+        }
+
+        const now = new Date();
+        const todayStr = now.toISOString().slice(0, 10);
+        const startStr = new Date(now.getTime() - 400 * 86400 * 1000).toISOString().slice(0, 10);
+        const endStr = new Date(now.getTime() + 90 * 86400 * 1000).toISOString().slice(0, 10);
+        const cutoff365 = new Date(now.getTime() - 365 * 86400 * 1000).toISOString().slice(0, 10);
+
+        const items = await Promise.all(
+          openPos.map(async (p) => {
+            const divs = (await priceService.fetchDividendsInRange(p.symbol, startStr, endStr)) || [];
+            const sorted = [...divs].sort((a, b) => a.date.localeCompare(b.date));
+            const upcoming = sorted.find((d) => d.date >= todayStr);
+            const past = sorted.filter((d) => d.date < todayStr);
+            const lastDiv = past.length > 0 ? past[past.length - 1] : null;
+            const past12m = past.filter((d) => d.date >= cutoff365);
+            const annualPerShare = past12m.reduce((acc, d) => acc + Number(d.cashPerShare || 0), 0);
+            const count12m = past12m.length;
+
+            let freqLabel = '近期無配息';
+            let intervalDays = 365;
+            if (count12m >= 10) {
+              freqLabel = '月配';
+              intervalDays = 30;
+            } else if (count12m >= 3) {
+              freqLabel = '季配';
+              intervalDays = 91;
+            } else if (count12m === 2) {
+              freqLabel = '半年配';
+              intervalDays = 182;
+            } else if (count12m === 1) {
+              freqLabel = '年配';
+              intervalDays = 365;
+            }
+
+            let nextExDate = null;
+            let isConfirmed = false;
+            let nextPerShare = 0;
+            if (upcoming) {
+              nextExDate = upcoming.date;
+              isConfirmed = true;
+              nextPerShare = Number(upcoming.cashPerShare || 0);
+            } else if (lastDiv) {
+              let dt = new Date(`${lastDiv.date}T00:00:00Z`);
+              while (dt.toISOString().slice(0, 10) < todayStr) {
+                dt = new Date(dt.getTime() + intervalDays * 86400 * 1000);
+              }
+              nextExDate = dt.toISOString().slice(0, 10);
+              nextPerShare = Number(lastDiv.cashPerShare || 0);
+            }
+
+            const estNextCash = Math.round(p.shares * nextPerShare);
+            const estAnnualCash = Math.round(p.shares * annualPerShare);
+            const yieldPct = p.currentPrice > 0 ? Math.round((annualPerShare / p.currentPrice) * 10000) / 100 : 0;
+
+            return {
+              symbol: p.symbol,
+              name: p.name,
+              shares: p.shares,
+              frequencyLabel: freqLabel,
+              lastExDate: lastDiv ? lastDiv.date : null,
+              lastCashPerShare: lastDiv ? Number(lastDiv.cashPerShare || 0) : 0,
+              nextExDate,
+              isConfirmed,
+              nextPerShare: Math.round(nextPerShare * 1000) / 1000,
+              estNextCash,
+              estAnnualCash,
+              yieldPct
+            };
+          })
+        );
+
+        items.sort((a, b) => {
+          if (!a.nextExDate && !b.nextExDate) return 0;
+          if (!a.nextExDate) return 1;
+          if (!b.nextExDate) return -1;
+          return a.nextExDate.localeCompare(b.nextExDate);
+        });
+
+        const estimatedAnnualCash = items.reduce((s, x) => s + x.estAnnualCash, 0);
+        return sendJson(res, 200, { items, estimatedAnnualCash });
       }
 
       // --- FinMind Directory Sync ---
