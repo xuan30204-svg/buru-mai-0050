@@ -1612,3 +1612,73 @@ html {
   transition: background-color 0.18s ease, color 0.18s ease, transform 0.12s ease;
 }
 .mob-tab:active { transform: scale(0.95); }
+
+/* Tag Mindset Insight Banner (#6) */
+.tag-insight-banner {
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(124, 58, 237, 0.08);
+  border: 1px solid rgba(167, 139, 250, 0.22);
+  font-size: 0.85rem;
+  line-height: 1.55;
+  color: var(--text);
+}
+
+/* Sector & Concentration Risk Health Panel (#10) */
+.sector-risk-panel {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.sector-risk-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.sector-risk-summary strong { color: var(--text); }
+.sector-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.sector-bar-row {
+  display: grid;
+  grid-template-columns: 110px 1fr 48px;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.8rem;
+}
+.sector-bar-label {
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sector-bar-track {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+.sector-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #7c3aed, #a78bfa);
+  transition: width 0.4s ease;
+}
+.sector-bar-pct {
+  text-align: right;
+  font-family: 'Fira Code', monospace;
+  color: var(--muted);
+}
+.sector-risk-tip {
+  font-size: 0.82rem;
+  color: var(--muted);
+  line-height: 1.5;
+}
