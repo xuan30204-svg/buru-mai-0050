@@ -1102,8 +1102,76 @@ function renderDiagnosis(d, curve) {
   }
 }
 
+let forecastLoadedKey = '';
+async function loadDividendForecast(force = false) {
+  const tbody = document.getElementById('dividendForecastBody');
+  const sumEl = document.getElementById('dividendForecastSummary');
+  if (!tbody) return;
+  const openPos = (state.data && state.data.openPositions) || [];
+  if (openPos.length === 0) {
+    if (sumEl) sumEl.textContent = '';
+    tbody.innerHTML = '<tr><td colspan="6" class="empty-cell">目前無持有部位，新增買入後將自動推估近期除權息與領息預告</td></tr>';
+    forecastLoadedKey = '';
+    return;
+  }
+  const key = openPos.map((p) => `${p.symbol}:${p.shares}`).sort().join(',');
+  if (!force && key === forecastLoadedKey) return;
+  forecastLoadedKey = key;
+
+  tbody.innerHTML = '<tr><td colspan="6" class="empty-cell">正在查詢目前持股的除權息紀錄與配息頻率...</td></tr>';
+  try {
+    const res = await api('/api/dividends/forecast');
+    const items = (res && res.items) || [];
+    if (items.length === 0) {
+      if (sumEl) sumEl.textContent = '';
+      tbody.innerHTML = '<tr><td colspan="6" class="empty-cell">尚無持股配息資料</td></tr>';
+      return;
+    }
+    if (sumEl) {
+      sumEl.textContent = `依目前股數推估年領現金股息：${fmtMoney(res.estimatedAnnualCash || 0)}`;
+    }
+    tbody.innerHTML = items
+      .map((x) => {
+        const dateBadge = x.nextExDate
+          ? x.isConfirmed
+            ? `<span class="badge badge-win">已公告 ${escapeHtml(x.nextExDate)}</span>`
+            : `<span class="tag-pill">預估 ${escapeHtml(x.nextExDate.slice(0, 7))}</span>`
+          : '<span class="muted-text">尚無紀錄</span>';
+        return `
+          <tr>
+            <td>
+              <div class="stock-cell stock-link" data-action="open-kline" data-symbol="${escapeHtml(x.symbol)}">
+                <span class="stock-sym">${escapeHtml(x.symbol)}</span>
+                <span class="stock-name">${escapeHtml(x.name)}</span>
+              </div>
+            </td>
+            <td><span class="tag-pill">${escapeHtml(x.frequencyLabel)}</span></td>
+            <td>
+              ${dateBadge}
+              ${x.lastExDate ? `<span class="sub-val">上次除息 ${escapeHtml(x.lastExDate)}</span>` : ''}
+            </td>
+            <td class="num">${x.nextPerShare > 0 ? `$${fmtNum(x.nextPerShare, 3)}` : '-'}</td>
+            <td class="num money-sensitive ${x.estNextCash > 0 ? 'val-up' : ''}">
+              <strong>${x.estNextCash > 0 ? fmtMoney(x.estNextCash) : '-'}</strong>
+              <span class="sub-val">持股 ${fmtNum(x.shares, 2)} 股</span>
+            </td>
+            <td class="num money-sensitive">
+              <strong>${x.estAnnualCash > 0 ? fmtMoney(x.estAnnualCash) : '-'}</strong>
+              <span class="sub-val">${x.yieldPct > 0 ? `近1年殖利率約 ${x.yieldPct}%` : '近期無配息'}</span>
+            </td>
+          </tr>
+        `;
+      })
+      .join('');
+  } catch (err) {
+    forecastLoadedKey = '';
+    tbody.innerHTML = `<tr><td colspan="6" class="empty-cell">載入除息預告失敗：${escapeHtml(err.message)}</td></tr>`;
+  }
+}
+
 function renderAnalytics(d, bench) {
   renderDiagnosis(d, state.equityCurve);
+  if (state.activeTab === 'analytics') loadDividendForecast();
   const q = d.qualityMetrics || {};
 
   // Quality Metrics Strip
@@ -1139,22 +1207,108 @@ function renderAnalytics(d, bench) {
     document.getElementById('statWorstTradeSub').textContent = '尚無已結清交易';
   }
 
-  // Concentration Hint
+  // Concentration & Sector Risk Health Check (#10)
   const concEl = document.getElementById('concentrationHint');
-  if (q.maxPositionWeightPct >= 50) {
-    concEl.innerHTML = `⚠️ 集中度提醒：<strong>${escapeHtml(q.topPositionSymbol)}</strong> 佔目前總市值 <strong>${q.maxPositionWeightPct}%</strong>，單一持股偏重`;
-  } else if (q.maxPositionWeightPct > 0) {
-    concEl.textContent = `最大單一持股：${q.topPositionSymbol}（佔 ${q.maxPositionWeightPct}%，配置分散度良好）`;
+  const riskBadge = document.getElementById('riskHealthBadge');
+  const sectorPanel = document.getElementById('sectorRiskPanel');
+  const openPos = d.openPositions || [];
+  const totalMv = openPos.reduce((s, p) => s + Number(p.marketValue || 0), 0);
+
+  const classifySector = (sym, name) => {
+    const s = String(sym || '').toUpperCase();
+    const n = String(name || '');
+    if (/^00(50|6208|850|922|923|692|905|733|51|57)$/.test(s)) return '市值大盤 ETF';
+    if (/^00(56|878|919|929|713|915|918|940|939|900|934|936|946|878)$/.test(s) || n.includes('高股息') || n.includes('高息')) return '高股息 ETF';
+    if (/^00.*A$/.test(s) || n.includes('主動')) return '主動型 ETF';
+    if (/^00.*B$/.test(s) || n.includes('債')) return '債券防禦';
+    if (/^(00757|00662|00646|00830|00924|00893|00762|VOO|QQQ|NVDA|AAPL|TSLA|SPY)$/i.test(s) || n.includes('美股') || n.includes('S&P') || n.includes('NASDAQ')) return '美股／海外';
+    if (/^(28|58)\d{2}$/.test(s) || /[金銀保證]$/.test(n) || n.includes('金控')) return '金融保險';
+    if (/^(23|24|30|32|34|35|36|37|49|52|53|54|61|62|64|65|66|67|80|82)\d{2}$/.test(s) || /^00(52|53|881|891|892|927|935|947|894)$/.test(s) || /半導體|電子|科技|積電|光|晶|電腦|AI/.test(n)) return '科技／半導體';
+    return '傳產／其他';
+  };
+
+  if (totalMv > 0 && openPos.length > 0) {
+    const sortedPos = [...openPos].sort((a, b) => Number(b.marketValue || 0) - Number(a.marketValue || 0));
+    const top1Pct = Math.round((Number(sortedPos[0].marketValue || 0) / totalMv) * 1000) / 10;
+    const top3Pct = Math.round((sortedPos.slice(0, 3).reduce((s, p) => s + Number(p.marketValue || 0), 0) / totalMv) * 1000) / 10;
+    const sectorMap = {};
+    for (const p of openPos) {
+      const sec = classifySector(p.symbol, p.name);
+      sectorMap[sec] = (sectorMap[sec] || 0) + Number(p.marketValue || 0);
+    }
+    const sectors = Object.entries(sectorMap)
+      .map(([name, val]) => ({ name, pct: Math.round((val / totalMv) * 1000) / 10 }))
+      .sort((a, b) => b.pct - a.pct);
+    const topSector = sectors[0];
+
+    const isHeavy = top1Pct >= 50 || (topSector && topSector.pct >= 75);
+    const isMedium = !isHeavy && (top1Pct >= 30 || (topSector && topSector.pct >= 55));
+    if (riskBadge) {
+      riskBadge.className = `badge ${isHeavy ? 'badge-lose' : isMedium ? 'tag-pill' : 'badge-win'}`;
+      riskBadge.textContent = isHeavy ? '高度重壓' : isMedium ? '中度集中' : '分散健康';
+    }
+    if (concEl) {
+      concEl.innerHTML = isHeavy
+        ? `集中度提醒：<strong>${escapeHtml(sortedPos[0].symbol)} ${escapeHtml(sortedPos[0].name)}</strong> 佔總市值 <strong>${top1Pct}%</strong>，單一部位偏重`
+        : `最大單一持股：${escapeHtml(sortedPos[0].symbol)}（${top1Pct}%）｜ 前 3 大合計 ${top3Pct}%`;
+    }
+    if (sectorPanel) {
+      const tip = isHeavy
+        ? `體檢提醒：您目前有 ${topSector.pct}% 資金集中在「${topSector.name}」，單一持股最高達 ${top1Pct}%，遇到產業修正時波動會遠高於 0050。`
+        : isMedium
+          ? `體檢提醒：「${topSector.name}」佔比 ${topSector.pct}%，屬於中度集中配置，可視風險承受度適度搭配市值型 ETF 平衡波動。`
+          : `體檢結果：持股與產業配置相對分散（最大類型「${topSector.name}」佔 ${topSector.pct}%），風險結構健康。`;
+      sectorPanel.innerHTML = `
+        <div class="sector-risk-summary">
+          <span>持倉檔數：<strong>${openPos.length} 檔</strong></span>
+          <span>最大單股：<strong>${top1Pct}%</strong></span>
+          <span>前 3 大集中度：<strong>${top3Pct}%</strong></span>
+        </div>
+        <div class="sector-bars">
+          ${sectors.map((s) => `
+            <div class="sector-bar-row">
+              <span class="sector-bar-label">${escapeHtml(s.name)}</span>
+              <div class="sector-bar-track"><div class="sector-bar-fill" style="width:${Math.min(100, s.pct)}%"></div></div>
+              <span class="sector-bar-pct">${s.pct}%</span>
+            </div>`).join('')}
+        </div>
+        <div class="sector-risk-tip">${escapeHtml(tip)}</div>
+      `;
+      sectorPanel.classList.remove('hidden');
+    }
   } else {
-    concEl.textContent = '顯示各持股佔目前總市值比重';
+    if (riskBadge) {
+      riskBadge.className = 'badge tag-pill';
+      riskBadge.textContent = '尚無持倉';
+    }
+    if (concEl) concEl.textContent = '顯示各持股佔目前總市值比重';
+    if (sectorPanel) sectorPanel.classList.add('hidden');
   }
 
-  // Strategy Tag Attribution Table
+  // Strategy & Mindset Tag Attribution Table (#6)
   const tagBody = document.getElementById('tagBreakdownBody');
+  const tagInsight = document.getElementById('tagInsightBanner');
   const tags = d.tagBreakdown || [];
   if (tags.length === 0) {
-    tagBody.innerHTML = '<tr><td colspan="5" class="empty-cell">尚無策略統計資料（可在交易紀錄加上策略標籤）</td></tr>';
+    if (tagInsight) tagInsight.classList.add('hidden');
+    tagBody.innerHTML = '<tr><td colspan="5" class="empty-cell">尚無策略或心態標籤資料（新增或編輯交易時可點選心態標籤）</td></tr>';
   } else {
+    if (tagInsight) {
+      const labeled = tags.filter((g) => g.tag && g.tag !== '未分類' && g.tag !== '自動配息');
+      if (labeled.length >= 1) {
+        const sortedByAlpha = [...labeled].sort((a, b) => Number(b.totalAlpha || 0) - Number(a.totalAlpha || 0));
+        const best = sortedByAlpha[0];
+        const worst = sortedByAlpha[sortedByAlpha.length - 1];
+        let msg = `最賺心態／策略：「<strong>${escapeHtml(best.tag)}</strong>」超額 <strong class="${valClass(best.totalAlpha)} money-sensitive">${fmtMoney(best.totalAlpha, true)}</strong>`;
+        if (labeled.length >= 2 && worst.tag !== best.tag && Number(worst.totalAlpha) < 0) {
+          msg += ` ｜ 最常繳學費：「<strong>${escapeHtml(worst.tag)}</strong>」落後大盤 <strong class="val-down money-sensitive">${fmtMoney(worst.totalAlpha, true)}</strong>（建議復盤戒掉！）`;
+        }
+        tagInsight.innerHTML = msg;
+        tagInsight.classList.remove('hidden');
+      } else {
+        tagInsight.classList.add('hidden');
+      }
+    }
     tagBody.innerHTML = tags
       .map((g) => {
         const badgeCls = g.beatBenchmark ? 'badge-win' : 'badge-lose';
@@ -1862,6 +2016,7 @@ function bindEvents() {
       // ignore
     }
     if (tabId === 'overview' || tabId === 'analytics') renderCharts(state.data);
+    if (tabId === 'analytics') loadDividendForecast();
     if (tabId === 'etf-arena' && !state.etfArenaData) {
       const savedMode = (state.data && state.data.settings && state.data.settings.etf_arena_mode) || 'top20';
       loadEtfArena(state.etfArenaRange, savedMode);
@@ -2186,7 +2341,7 @@ function bindEvents() {
     document.getElementById('btnRefreshPrices').click();
   });
 
-  // Custom-Range Backtester Mode Toggle (Lump Sum vs Monthly DCA)
+  // Custom-Range Backtester Mode Toggle (Lump Sum vs Monthly DCA vs Dip-Buying)
   document.querySelectorAll('#btModeToggle .seg-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('#btModeToggle .seg-btn').forEach((b) => b.classList.remove('active'));
@@ -2195,15 +2350,32 @@ function bindEvents() {
       const lbl = document.getElementById('btAmountLabel');
       const amtInput = document.getElementById('btAmount');
       const dcaGroup = document.getElementById('btDcaDayGroup');
+      const dipGroup = document.getElementById('btDipPctGroup');
       if (state.btMode === 'dca') {
         lbl.textContent = '每月扣款金額 (NT$)';
         if (dcaGroup) dcaGroup.classList.remove('hidden');
+        if (dipGroup) dipGroup.classList.add('hidden');
+        if (Number(amtInput.value) === 100000) amtInput.value = 10000;
+      } else if (state.btMode === 'dip') {
+        lbl.textContent = '每月存入備用金 (NT$)';
+        if (dcaGroup) dcaGroup.classList.remove('hidden');
+        if (dipGroup) dipGroup.classList.remove('hidden');
         if (Number(amtInput.value) === 100000) amtInput.value = 10000;
       } else {
         lbl.textContent = '單筆投入金額 (NT$)';
         if (dcaGroup) dcaGroup.classList.add('hidden');
+        if (dipGroup) dipGroup.classList.add('hidden');
         if (Number(amtInput.value) === 10000) amtInput.value = 100000;
       }
+    });
+  });
+
+  document.querySelectorAll('#btDipPctChips .chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      document.querySelectorAll('#btDipPctChips .chip').forEach((c) => c.classList.remove('active-chip'));
+      chip.classList.add('active-chip');
+      const inp = document.getElementById('btDipPct');
+      if (inp) inp.value = chip.dataset.dip;
     });
   });
 
@@ -2384,6 +2556,7 @@ function bindEvents() {
     const endDate = document.getElementById('btEndDate').value || todayYMD();
     const amount = Number(document.getElementById('btAmount').value || 100000);
     const dcaDay = Number((document.getElementById('btDcaDay') && document.getElementById('btDcaDay').value) || 6);
+    const dipPct = Number((document.getElementById('btDipPct') && document.getElementById('btDipPct').value) || 10);
     const reinvest = Boolean(document.getElementById('btReinvest') && document.getElementById('btReinvest').checked);
 
     btn.disabled = true;
@@ -2407,6 +2580,7 @@ function bindEvents() {
         amount: String(amount),
         mode: state.btMode,
         dcaDay: String(dcaDay),
+        dipPct: String(dipPct),
         reinvest: reinvest ? '1' : '0'
       });
       if (symbol2 && symbol2 !== symbol) qs.set('symbol2', symbol2);
@@ -2426,7 +2600,9 @@ function bindEvents() {
       const modeDesc =
         r.mode === 'dca'
           ? `每月 ${r.dcaDay || dcaDay} 日定期定額 ${fmtMoney(r.amount)}（共 ${r.contributionCount} 期，總投入 ${fmtMoney(r.totalInvested)} · ${dripTag}）`
-          : `單筆投入 ${fmtMoney(r.totalInvested || r.amount)}（${dripTag}）`;
+          : r.mode === 'dip'
+            ? `逢低加碼（每月存 ${fmtMoney(r.amount)}，回檔 -${r.dipPct || dipPct}% 才全數買進｜總備用金 ${fmtMoney(r.totalInvested)} · ${dripTag}）`
+            : `單筆投入 ${fmtMoney(r.totalInvested || r.amount)}（${dripTag}）`;
       const verdict = r.beatBenchmark
         ? `▲ 買 ${r.symbol} ${r.name} 贏過 ${r.benchmarkSymbol} ${fmtMoney(r.alphaAmount, true)} (${fmtPct(r.alphaPct)})`
         : `▼ 買 ${r.symbol} ${r.name} 落後 ${r.benchmarkSymbol} ${fmtMoney(r.alphaAmount, true)} (${fmtPct(r.alphaPct)})`;
@@ -2436,6 +2612,10 @@ function bindEvents() {
         const shTxt = sharpe != null ? `夏普值 ${Number(sharpe).toFixed(2)}` : '夏普值 --';
         return `${mddTxt} ｜ ${shTxt}`;
       };
+      const fmtDipLine = (buys, idleCash) =>
+        r.mode === 'dip'
+          ? `<div class="kpi-sub">逢低出手 <strong>${buys || 0} 次</strong> ｜ 期末待命現金 ${fmtMoney(idleCash || 0)}</div>`
+          : '';
 
       const stock2CardHtml = r.stock2
         ? `
@@ -2445,6 +2625,7 @@ function bindEvents() {
             <div class="kpi-sub">含息總報酬 <strong>${fmtPct(r.stock2.returnPct)}</strong> ｜ 期末總值 ${fmtMoney(r.stock2.endVal)}</div>
             <div class="kpi-sub">價差 $${r.stock2.startPrice} → $${r.stock2.endPrice} ｜ 期間配息 ${fmtMoney(r.stock2.divTotal)}</div>
             <div class="kpi-sub">${fmtRiskLine(r.stock2.maxDrawdownPct, r.stock2.sharpe)}</div>
+            ${fmtDipLine(r.stock2.dipBuys, r.stock2.idleCash)}
           </div>`
         : '';
 
@@ -2462,6 +2643,7 @@ function bindEvents() {
             <div class="kpi-sub">含息總報酬 <strong>${fmtPct(r.stockReturnPct)}</strong> ｜ 期末總值 ${fmtMoney(r.stockEndVal)}</div>
             <div class="kpi-sub">價差 $${r.stockStartPrice} → $${r.stockEndPrice} ｜ 期間配息 ${fmtMoney(r.stockDivTotal)}</div>
             <div class="kpi-sub">${fmtRiskLine(r.stockMaxDrawdownPct, r.stockSharpe)}</div>
+            ${fmtDipLine(r.stockDipBuys, r.stockIdleCash)}
           </div>
           ${stock2CardHtml}
           <div class="bt-box">
@@ -2470,6 +2652,7 @@ function bindEvents() {
             <div class="kpi-sub">含息總報酬 <strong>${fmtPct(r.benchReturnPct)}</strong> ｜ 期末總值 ${fmtMoney(r.benchEndVal)}</div>
             <div class="kpi-sub">價差 $${r.benchStartPrice} → $${r.benchEndPrice} ｜ 期間配息 ${fmtMoney(r.benchDivTotal)}</div>
             <div class="kpi-sub">${fmtRiskLine(r.benchMaxDrawdownPct, r.benchSharpe)}</div>
+            ${fmtDipLine(r.benchDipBuys, r.benchIdleCash)}
           </div>
         </div>
       `;
