@@ -1171,7 +1171,7 @@ async function loadDividendForecast(force = false) {
 
 function renderAnalytics(d, bench) {
   renderDiagnosis(d, state.equityCurve);
-  if (state.activeTab === 'analytics') loadDividendForecast();
+  if (state.overviewSub === 'analytics') loadDividendForecast();
   const q = d.qualityMetrics || {};
 
   // Quality Metrics Strip
@@ -1996,8 +1996,43 @@ function openSettingsModal() {
 
 // --- Event Wiring ---
 function bindEvents() {
-  // Unified Tab Switcher (Syncs Desktop Sidebar + Mobile Tab Strip + URL Hash)
+  // Streamlined 3-Tab Switcher + Overview Sub-Drawer (Records / Deep Analytics)
+  function setOverviewSubDrawer(mode) {
+    state.overviewSub = mode;
+    document.querySelectorAll('#overviewSubToggle .seg-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.sub === mode);
+    });
+    const isOverview = state.activeTab === 'overview';
+    const analyticsPanel = document.getElementById('tab-analytics');
+    const closedPanel = document.getElementById('tab-closed');
+    const ledgerPanel = document.getElementById('tab-ledger');
+    if (analyticsPanel) analyticsPanel.classList.toggle('active', isOverview && mode === 'analytics');
+    if (closedPanel) closedPanel.classList.toggle('active', isOverview && mode === 'records');
+    if (ledgerPanel) ledgerPanel.classList.toggle('active', isOverview && mode === 'records');
+    if (isOverview && mode === 'analytics') {
+      requestAnimationFrame(() => {
+        renderCharts(state.data);
+        loadDividendForecast();
+      });
+    }
+  }
+
+  document.querySelectorAll('#overviewSubToggle .seg-btn').forEach((btn) => {
+    btn.addEventListener('click', () => setOverviewSubDrawer(btn.dataset.sub));
+  });
+
   function switchTab(tabId) {
+    // Map legacy hashes (#analytics, #closed, #ledger) into streamlined overview sub-drawer
+    if (tabId === 'analytics') {
+      switchTab('overview');
+      setOverviewSubDrawer('analytics');
+      return;
+    }
+    if (tabId === 'closed' || tabId === 'ledger') {
+      switchTab('overview');
+      setOverviewSubDrawer('records');
+      return;
+    }
     if (!document.getElementById(`tab-${tabId}`)) return;
     document.querySelectorAll('.tab').forEach((b) => {
       const isAct = b.dataset.tab === tabId;
@@ -2010,13 +2045,15 @@ function bindEvents() {
     document.querySelectorAll('.tab-panel').forEach((p) => p.classList.remove('active'));
     document.getElementById(`tab-${tabId}`).classList.add('active');
     state.activeTab = tabId;
+    if (tabId === 'overview') {
+      setOverviewSubDrawer(state.overviewSub || 'none');
+    }
     try {
       history.replaceState(null, '', `#${tabId}`);
     } catch {
       // ignore
     }
-    if (tabId === 'overview' || tabId === 'analytics') renderCharts(state.data);
-    if (tabId === 'analytics') loadDividendForecast();
+    if (tabId === 'overview') renderCharts(state.data);
     if (tabId === 'etf-arena' && !state.etfArenaData) {
       const savedMode = (state.data && state.data.settings && state.data.settings.etf_arena_mode) || 'top20';
       loadEtfArena(state.etfArenaRange, savedMode);
