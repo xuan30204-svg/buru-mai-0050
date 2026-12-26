@@ -2847,23 +2847,21 @@ function bindEvents() {
       }
     });
   }
-  if (btnTxDatePicker && txDatePickerEl) {
-    btnTxDatePicker.addEventListener('click', () => {
+  if (txDatePickerEl) {
+    const syncPickerFromText = () => {
       const norm = parseFlexibleDate(txDateEl.value);
       if (/^\d{4}-\d{2}-\d{2}$/.test(norm)) txDatePickerEl.value = norm;
-      if (typeof txDatePickerEl.showPicker === 'function') {
-        txDatePickerEl.showPicker();
-      } else {
-        txDatePickerEl.focus();
-        txDatePickerEl.click();
-      }
-    });
-    txDatePickerEl.addEventListener('change', () => {
+    };
+    txDatePickerEl.addEventListener('pointerdown', syncPickerFromText);
+    txDatePickerEl.addEventListener('focus', syncPickerFromText);
+    const applyPickerValue = () => {
       if (txDatePickerEl.value) {
         txDateEl.value = txDatePickerEl.value;
         scheduleAutoLookup(true);
       }
-    });
+    };
+    txDatePickerEl.addEventListener('change', applyPickerValue);
+    txDatePickerEl.addEventListener('input', applyPickerValue);
   }
 
   // Workspace-aware JSON / CSV download (preserves X-Workspace-Id & X-Owner-Token headers)
