@@ -61,29 +61,14 @@
         </button>
       </div>
 
-      <!-- Navigation Links -->
+      <!-- Navigation Links (Streamlined 3 Core Tabs) -->
       <nav class="sidebar-nav" id="mainTabs" role="tablist" aria-label="主要功能分頁">
-        <div class="nav-section-label">我的投資</div>
+        <div class="nav-section-label">核心功能</div>
         <button type="button" class="tab active" data-tab="overview" role="tab" aria-selected="true">
           <i data-lucide="layout-dashboard" class="icon-sm"></i>
-          <span>持倉總覽</span>
-        </button>
-        <button type="button" class="tab" data-tab="analytics" role="tab" aria-selected="false">
-          <i data-lucide="pie-chart" class="icon-sm"></i>
-          <span>績效分析</span>
-        </button>
-        <button type="button" class="tab" data-tab="closed" role="tab" aria-selected="false">
-          <i data-lucide="award" class="icon-sm"></i>
-          <span>已結清</span>
-          <span class="tab-count" id="closedCountBadge">0</span>
-        </button>
-        <button type="button" class="tab" data-tab="ledger" role="tab" aria-selected="false">
-          <i data-lucide="book-open" class="icon-sm"></i>
-          <span>交易紀錄</span>
+          <span>我的對決</span>
           <span class="tab-count" id="txCountBadge">0</span>
         </button>
-
-        <div class="nav-section-label">研究工具</div>
         <button type="button" class="tab" data-tab="etf-arena" role="tab" aria-selected="false">
           <i data-lucide="bar-chart-3" class="icon-sm"></i>
           <span>ETF 勝負榜</span>
@@ -123,12 +108,9 @@
         </div>
 
         <nav class="mobile-tab-strip" aria-label="主要功能分頁">
-          <button type="button" class="mob-tab active" data-tab="overview">持倉總覽</button>
+          <button type="button" class="mob-tab active" data-tab="overview">我的對決</button>
           <button type="button" class="mob-tab" data-tab="etf-arena">ETF 勝負榜</button>
           <button type="button" class="mob-tab" data-tab="backtest">歷史回測</button>
-          <button type="button" class="mob-tab" data-tab="analytics">績效分析</button>
-          <button type="button" class="mob-tab" data-tab="closed">已結清</button>
-          <button type="button" class="mob-tab" data-tab="ledger">交易紀錄</button>
         </nav>
 
         <div class="mobile-header-actions">
@@ -229,45 +211,30 @@
           </div>
         </section>
 
-        <div class="charts-grid">
-          <div class="card">
-            <div class="card-header">
-              <div>
-                <span class="section-kicker">BENCHMARK EQUITY CURVE</span>
-                <h3>每日連續績效曲線（TradingView）</h3>
-                <div class="chart-meta-row">
-                  <div class="chart-legend">
-                    <span class="legend-item"><i class="dot dot-stock"></i>我的個股</span>
-                    <span class="legend-item"><i class="dot dot-bench"></i><span id="legendBenchName">同期 0050</span></span>
-                  </div>
-                  <span class="dd-pill hidden" id="drawdownPill">最大回撤：--</span>
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <span class="section-kicker">BENCHMARK EQUITY CURVE</span>
+              <h3>每日連續績效曲線（TradingView）</h3>
+              <div class="chart-meta-row">
+                <div class="chart-legend">
+                  <span class="legend-item"><i class="dot dot-stock"></i>我的個股</span>
+                  <span class="legend-item"><i class="dot dot-bench"></i><span id="legendBenchName">同期 0050</span></span>
                 </div>
-              </div>
-              <div class="chart-controls">
-                <div class="segmented" id="curveModeToggle">
-                  <button type="button" class="seg-btn active" data-mode="profit">損益金額</button>
-                  <button type="button" class="seg-btn" data-mode="pct">報酬率 %</button>
-                </div>
+                <span class="dd-pill hidden" id="drawdownPill">最大回撤：--</span>
               </div>
             </div>
-            <div class="tv-tooltip" id="equityTooltip">將滑鼠移到曲線上查看每日精確對比數值（支援滾輪縮放與拖曳）</div>
-            <div class="chart-box chart-box-lg">
-              <div id="equityChartContainer" class="tv-chart-host"></div>
-              <div class="chart-empty hidden" id="timelineEmpty">新增交易後，將自動繪製每日連續對決曲線</div>
+            <div class="chart-controls">
+              <div class="segmented" id="curveModeToggle">
+                <button type="button" class="seg-btn active" data-mode="profit">損益金額</button>
+                <button type="button" class="seg-btn" data-mode="pct">報酬率 %</button>
+              </div>
             </div>
           </div>
-          <div class="card">
-            <div class="card-header">
-              <div>
-                <span class="section-kicker">ALPHA ATTRIBUTION</span>
-                <h3>各股超額損益排行</h3>
-                <p class="card-desc">正數代表打敗基準 ETF，負數代表落後基準</p>
-              </div>
-            </div>
-            <div class="chart-box chart-box-lg">
-              <canvas id="alphaBarChart"></canvas>
-              <div class="chart-empty hidden" id="alphaBarEmpty">尚無個股比較資料</div>
-            </div>
+          <div class="tv-tooltip" id="equityTooltip">將滑鼠移到曲線上查看每日精確對比數值（支援滾輪縮放與拖曳）</div>
+          <div class="chart-box chart-box-lg">
+            <div id="equityChartContainer" class="tv-chart-host"></div>
+            <div class="chart-empty hidden" id="timelineEmpty">新增交易後，將自動繪製每日連續對決曲線</div>
           </div>
         </div>
 
@@ -306,10 +273,34 @@
             </table>
           </div>
         </div>
+
+        <!-- Streamlined Sub-Drawer Bar: Expand Records or Deep Analytics Only When Needed -->
+        <div class="subdrawer-bar" id="overviewSubDrawerBar" aria-label="進階明細切換">
+          <span class="subdrawer-label">想看更多明細？</span>
+          <div class="segmented" id="overviewSubToggle">
+            <button type="button" class="seg-btn active" data-sub="none">精簡檢視</button>
+            <button type="button" class="seg-btn" data-sub="records">交易紀錄 &amp; 已結清 (<span id="closedCountBadge">0</span>)</button>
+            <button type="button" class="seg-btn" data-sub="analytics">深度健檢 &amp; 配息</button>
+          </div>
+        </div>
       </section>
 
       <!-- TAB 2: Deep Analytics & Monthly Matrix -->
       <section class="tab-panel" id="tab-analytics">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <span class="section-kicker">ALPHA ATTRIBUTION</span>
+              <h3>各股超額損益排行</h3>
+              <p class="card-desc">正數代表打敗基準 ETF，負數代表落後基準</p>
+            </div>
+          </div>
+          <div class="chart-box chart-box-lg">
+            <canvas id="alphaBarChart"></canvas>
+            <div class="chart-empty hidden" id="alphaBarEmpty">尚無個股比較資料</div>
+          </div>
+        </div>
+
         <div class="metrics-strip">
           <div class="mini-stat">
             <span class="mini-stat-label">超額盈虧比 (Profit Factor)</span>
