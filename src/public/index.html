@@ -358,10 +358,11 @@
           <div class="card">
             <div class="card-header">
               <div>
-                <span class="section-kicker">ALLOCATION</span>
-                <h3>目前持倉配置與集中度</h3>
+                <span class="section-kicker">CONCENTRATION &amp; SECTOR RISK</span>
+                <h3>持股集中度 ＆ 產業風險體檢</h3>
                 <p class="card-desc" id="concentrationHint">顯示各持股佔目前總市值比重</p>
               </div>
+              <span class="badge tag-pill" id="riskHealthBadge">待檢視</span>
             </div>
             <div class="donut-layout">
               <div class="donut-canvas-wrap">
@@ -370,21 +371,23 @@
               </div>
               <div class="donut-legend" id="allocationLegend"></div>
             </div>
+            <div id="sectorRiskPanel" class="sector-risk-panel hidden"></div>
           </div>
 
           <div class="card">
             <div class="card-header">
               <div>
-                <span class="section-kicker">STRATEGY TAGS</span>
-                <h3>策略標籤勝負歸因</h3>
-                <p class="card-desc">分析哪種選股策略（核心持股、波段操作、AI題材）最能打敗大盤</p>
+                <span class="section-kicker">MINDSET &amp; STRATEGY ATTRIBUTION</span>
+                <h3>買賣心態＆策略標籤復盤</h3>
+                <p class="card-desc">統計哪種操作理由最能贏過大盤、哪種心態最常當韭菜</p>
               </div>
             </div>
+            <div id="tagInsightBanner" class="tag-insight-banner hidden"></div>
             <div class="table-wrap">
               <table class="data-table">
                 <thead>
                   <tr>
-                    <th>策略標籤</th>
+                    <th>策略 / 心態標籤</th>
                     <th class="num">已結清勝率</th>
                     <th class="num">個股總損益</th>
                     <th class="num">超額損益</th>
@@ -425,6 +428,34 @@
               </thead>
               <tbody id="periodBreakdownBody">
                 <tr><td colspan="6" class="empty-cell">賣出持股或領取配息後將自動產生月度與年度報表</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <span class="section-kicker">UPCOMING DIVIDEND FORECAST</span>
+              <h3>我的持股「除權息與領息預告」看板</h3>
+              <p class="card-desc">依目前持有股數與近一年真實配息紀錄，推估下次除息時間、配息頻率與預估入帳現金</p>
+            </div>
+            <div class="muted-text money-sensitive" id="dividendForecastSummary"></div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>標的</th>
+                  <th>配息頻率</th>
+                  <th>下次除息（預估／公告）</th>
+                  <th class="num">參考每股股息</th>
+                  <th class="num">預估下次領息</th>
+                  <th class="num">推估年領股息 / 殖利率</th>
+                </tr>
+              </thead>
+              <tbody id="dividendForecastBody">
+                <tr><td colspan="6" class="empty-cell">切換至此分頁將自動推估目前持股的近期除息與領息金額</td></tr>
               </tbody>
             </table>
           </div>
@@ -621,7 +652,8 @@
 
             <div class="segmented segmented-full" id="btModeToggle">
               <button type="button" class="seg-btn active" data-bt-mode="lump">單筆投入</button>
-              <button type="button" class="seg-btn" data-bt-mode="dca">每月定期定額</button>
+              <button type="button" class="seg-btn" data-bt-mode="dca">定期定額</button>
+              <button type="button" class="seg-btn" data-bt-mode="dip">逢低加碼</button>
             </div>
 
             <form id="backtestForm" class="bt-stack-form">
@@ -706,6 +738,17 @@
                   <button type="button" class="chip" data-day="16">16日</button>
                   <button type="button" class="chip" data-day="26">26日</button>
                 </div>
+              </div>
+
+              <div class="form-group hidden" id="btDipPctGroup">
+                <label for="btDipPct">回檔觸發門檻（每月存現金，從高點跌幾 % 才出手）</label>
+                <div class="quick-chips" id="btDipPctChips">
+                  <button type="button" class="chip" data-dip="5">回檔 -5%</button>
+                  <button type="button" class="chip active-chip" data-dip="10">回檔 -10%</button>
+                  <button type="button" class="chip" data-dip="15">回檔 -15%</button>
+                  <button type="button" class="chip" data-dip="20">回檔 -20%</button>
+                </div>
+                <input type="hidden" id="btDipPct" value="10" />
               </div>
 
               <div class="form-group">
@@ -927,14 +970,19 @@
 
         <div class="form-row">
           <div class="form-group">
-            <label for="txTag">策略標籤（選填，用於勝負歸因分析）</label>
-            <input type="text" id="txTag" placeholder="例如：核心持股、波段操作" />
+            <label for="txTag">策略／心態標籤（選填，用於勝負與韭菜復盤）</label>
+            <input type="text" id="txTag" placeholder="例如：看財報、定期定額、聽明牌" />
             <div class="quick-chips" id="tagQuickChips">
               <button type="button" class="chip" data-tag="核心持股">核心持股</button>
+              <button type="button" class="chip" data-tag="定期定額">定期定額</button>
+              <button type="button" class="chip" data-tag="看財報">看財報</button>
+              <button type="button" class="chip" data-tag="存股領息">存股領息</button>
+              <button type="button" class="chip" data-tag="逢低加碼">逢低加碼</button>
               <button type="button" class="chip" data-tag="波段操作">波段操作</button>
               <button type="button" class="chip" data-tag="AI題材">AI題材</button>
-              <button type="button" class="chip" data-tag="存股領息">存股領息</button>
-              <button type="button" class="chip" data-tag="財報行情">財報行情</button>
+              <button type="button" class="chip" data-tag="聽明牌">聽明牌</button>
+              <button type="button" class="chip" data-tag="FOMO追高">FOMO追高</button>
+              <button type="button" class="chip" data-tag="恐慌停損">恐慌停損</button>
             </div>
           </div>
           <div class="form-group">
