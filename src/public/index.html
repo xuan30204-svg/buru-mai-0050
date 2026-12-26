@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="不如買0050" />
@@ -883,13 +883,13 @@
             </select>
           </div>
           <div class="form-group">
-            <label for="txDate">交易日期（預設今天，可直接輸入或選月曆）</label>
+            <label for="txDate">交易日期（點擊右側圖示選日曆）</label>
             <div class="date-input-wrap">
               <input type="text" id="txDate" inputmode="numeric" placeholder="YYYY-MM-DD，例 20250315" required autocomplete="off" />
-              <button type="button" class="date-picker-btn" id="btnTxDatePicker" aria-label="開啟月曆選擇日期" title="開啟月曆選擇日期">
+              <span class="date-picker-btn" id="btnTxDatePicker" aria-hidden="true">
                 <i data-lucide="calendar" class="icon-xs"></i>
-              </button>
-              <input type="date" id="txDatePicker" class="sr-date-picker" tabindex="-1" aria-hidden="true" />
+              </span>
+              <input type="date" id="txDatePicker" class="sr-date-picker" aria-label="開啟月曆選擇日期" title="開啟月曆選擇日期" />
             </div>
           </div>
         </div>
@@ -968,28 +968,31 @@
           </div>
         </div>
 
-        <div class="form-row">
-          <div class="form-group">
-            <label for="txTag">策略／心態標籤（選填，用於勝負與韭菜復盤）</label>
-            <input type="text" id="txTag" placeholder="例如：看財報、定期定額、聽明牌" />
-            <div class="quick-chips" id="tagQuickChips">
-              <button type="button" class="chip" data-tag="核心持股">核心持股</button>
-              <button type="button" class="chip" data-tag="定期定額">定期定額</button>
-              <button type="button" class="chip" data-tag="看財報">看財報</button>
-              <button type="button" class="chip" data-tag="存股領息">存股領息</button>
-              <button type="button" class="chip" data-tag="逢低加碼">逢低加碼</button>
-              <button type="button" class="chip" data-tag="波段操作">波段操作</button>
-              <button type="button" class="chip" data-tag="AI題材">AI題材</button>
-              <button type="button" class="chip" data-tag="聽明牌">聽明牌</button>
-              <button type="button" class="chip" data-tag="FOMO追高">FOMO追高</button>
-              <button type="button" class="chip" data-tag="恐慌停損">恐慌停損</button>
+        <details class="tx-more-details">
+          <summary>進階選填（心態標籤、復盤備註）</summary>
+          <div class="form-row" style="margin-top:10px;">
+            <div class="form-group">
+              <label for="txTag">策略／心態標籤（選填，用於勝負與韭菜復盤）</label>
+              <input type="text" id="txTag" placeholder="例如：看財報、定期定額、聽明牌" />
+              <div class="quick-chips" id="tagQuickChips">
+                <button type="button" class="chip" data-tag="核心持股">核心持股</button>
+                <button type="button" class="chip" data-tag="定期定額">定期定額</button>
+                <button type="button" class="chip" data-tag="看財報">看財報</button>
+                <button type="button" class="chip" data-tag="存股領息">存股領息</button>
+                <button type="button" class="chip" data-tag="逢低加碼">逢低加碼</button>
+                <button type="button" class="chip" data-tag="波段操作">波段操作</button>
+                <button type="button" class="chip" data-tag="AI題材">AI題材</button>
+                <button type="button" class="chip" data-tag="聽明牌">聽明牌</button>
+                <button type="button" class="chip" data-tag="FOMO追高">FOMO追高</button>
+                <button type="button" class="chip" data-tag="恐慌停損">恐慌停損</button>
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="txNote">復盤備註（選填）</label>
+              <input type="text" id="txNote" placeholder="例如：看好 AI 營收、達到目標價停利" />
             </div>
           </div>
-          <div class="form-group">
-            <label for="txNote">復盤備註（選填）</label>
-            <input type="text" id="txNote" placeholder="例如：看好 AI 營收、達到目標價停利" />
-          </div>
-        </div>
+        </details>
 
         <div class="preview-box" id="txPreviewBox">
           請填寫股數、價格與當日基準價格以預覽模擬對比
